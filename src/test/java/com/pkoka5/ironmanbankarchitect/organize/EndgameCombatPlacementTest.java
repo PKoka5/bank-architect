@@ -83,6 +83,25 @@ public class EndgameCombatPlacementTest
 	}
 
 	@Test
+	public void imbuedAncientCapeTakesTheMagicCapeCellFromAnEqualImbuedGodCape()
+	{
+		// Issue #54. Wiki: identical bonuses to the Imbued saradomin cape; made from one as an upgrade.
+		int ancient = 34633;
+		List<Integer> ids = endgameBank(Collections.emptySet(), 1, false).getItems().stream()
+			.map(BankItemSnapshot::getItemId).collect(Collectors.toList());
+		ids.add(ancient);
+		BankSnapshot bank = bank(ids, Collections.emptySet(), 1, false);
+		BankOrganizationPreview preview = PreviewFixtureBuilder.build(bank, CompositeItemCatalog.DEFAULT, preset,
+			id -> Optional.ofNullable(id == ancient ? STATS.get(21791) : STATS.get(id)), id -> 25000,
+			CategoryOverrideSource.NONE, plan, BankLayoutOptions.defaultFor(preset));
+		List<Integer> combat = ids(combat(preview));
+		assertEquals("Magic cape cell", ancient, (int) combat.get(3 * 8 + 2));
+		assertSecondary(combat, 21791);
+		assertEquals(ItemCategory.GEAR, item(preview, ancient).getItemCategory());
+		assertPreserved(bank, preview);
+	}
+
+	@Test
 	public void allScytheAppearancesAndShadowChargeStatesKeepTheReviewedFrontlinePriority()
 	{
 		for (int scythe : SCYTHES)

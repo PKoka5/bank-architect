@@ -122,14 +122,13 @@ tasks.register('verifySimulationBaselines') {
 	dependsOn tasks.named('simulateRandomBanks'), tasks.named('aggregateCleanupReview')
 	doLast {
 		def expected = [
-			// Reviewed unknown-handedness policy: seed 20260737 retains its offhand (+3 minimum swaps); other reports stay identical.
-			// Evidence: docs/testing/claude-review-follow-up-2026-10-25.md.
-			'report.tsv': '508b2d96f85a68b98b5eb671bb0701a2901a1f56df6adc83a7dc994a1fd5bc47',
-			'cleanup-review.tsv': '00c1f0eac9310e3ec869fe7c29aebdf4e3aa85c800b02adc01afd124f84f1fdf',
-			// Issue #50: Skeletal visage leaves Cleanup (one ID, twelve aggregate occurrences).
-			// All 1,950 banks complete; standard reports stay identical. See docs/testing/visage-components-2026-10-31.md.
-			'aggregate/cleanup-review.tsv': '2fd497cca8aca3ce276a77046053003c3484f6786656d662a5b7e638dae51215',
-			'aggregate/metadata.tsv': '89d005930a195e33236265ceb51c09ec85a993c7b8a073d0c55bdcb9c8bf70fe'
+			// Issue #54, protocol 3: three Imbued ancient cape IDs enlarge the sampled registry, so every
+			// random bank shifts. Replaying the protocol-2 registry with this code reproduced all four
+			// previous hashes (metadata differs only in protocolVersion). All 1,800 banks complete.
+			'report.tsv': 'db0e848062eb11b980f0575f4b58712e9deb6573014c798dbba30b62bc8e40a3',
+			'cleanup-review.tsv': '99c608aeaa2b462fdb91498bb3b7ff29ac5e0a59c1ff20ee8a39a0231f9de00c',
+			'aggregate/cleanup-review.tsv': 'd5441e192c53772b665728dad02110d1e21a6240b7b93d4e95bfac89500048c3',
+			'aggregate/metadata.tsv': 'c4568ee2ff6465852a91ed6acecbdd5c3c95f3b8b40778337c6a9f3c9d1d9fe6'
 		]
 		def customParameters = ['simBanks', 'simSeed', 'simMinItems', 'simMaxItems', 'simOutput', 'aggregateOutput']
 		if (customParameters.any { project.hasProperty(it) }) {
