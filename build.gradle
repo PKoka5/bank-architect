@@ -124,12 +124,15 @@ tasks.register('verifySimulationBaselines') {
 		def expected = [
 			// Reviewed unknown-handedness policy: seed 20260737 retains its offhand (+3 minimum swaps); other reports stay identical.
 			// Evidence: docs/testing/claude-review-follow-up-2026-10-25.md.
-			'report.tsv': '508b2d96f85a68b98b5eb671bb0701a2901a1f56df6adc83a7dc994a1fd5bc47',
-			'cleanup-review.tsv': '00c1f0eac9310e3ec869fe7c29aebdf4e3aa85c800b02adc01afd124f84f1fdf',
+			// Reviewed item classification fixes: all 150 banks complete; eight seeds change move counts.
+			// Evidence: docs/testing/item-classification-review-2026-12-07.md.
+			'report.tsv': 'c4f8e588f2b7a9dba74848f6e3bf29c7fa1d03187181bdc5e0366196e4379867',
+			'cleanup-review.tsv': 'aeb8bcf083e8c6b9a1964af45d3ee3a33415e446a34c38f3804fb957d92806f4',
 			// Issue #50: Skeletal visage leaves Cleanup (one ID, twelve aggregate occurrences).
 			// All 1,950 banks complete; standard reports stay identical. See docs/testing/visage-components-2026-10-31.md.
-			'aggregate/cleanup-review.tsv': '2fd497cca8aca3ce276a77046053003c3484f6786656d662a5b7e638dae51215',
-			'aggregate/metadata.tsv': '89d005930a195e33236265ceb51c09ec85a993c7b8a073d0c55bdcb9c8bf70fe'
+			// Item classification review: 26 reviewed IDs leave Cleanup, Butler's uniform 29918 enters as a quest item.
+			'aggregate/cleanup-review.tsv': '6f93a5a1cf0caea82d9ff0f46b2f8d3490d81ad7cbc739511c5a321fcde5bf3c',
+			'aggregate/metadata.tsv': '8e0854c9897c45452b58c4a83f14a3d6c1adf03ab1ba48e2d4980cae69c352a4'
 		]
 		def customParameters = ['simBanks', 'simSeed', 'simMinItems', 'simMaxItems', 'simOutput', 'aggregateOutput']
 		if (customParameters.any { project.hasProperty(it) }) {
