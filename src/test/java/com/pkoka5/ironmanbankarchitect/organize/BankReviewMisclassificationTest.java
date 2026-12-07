@@ -66,6 +66,26 @@ public class BankReviewMisclassificationTest
 	}
 
 	@Test
+	public void swappingAToolToTheOffHandKeepsItsPlacement()
+	{
+		// Main-hand and off-hand variants, the only "(off-hand)" tools on the OSRS Wiki.
+		int[][] pairs = {{25644, 29775}, {20720, 29777}, {24880, 29774}};
+		for (int[] pair : pairs)
+		{
+			assertEquals("Off-hand " + pair[1], tagOfOnlyItem(pair[0]), tagOfOnlyItem(pair[1]));
+		}
+	}
+
+	private String tagOfOnlyItem(int id)
+	{
+		BankOrganizationPreview preview = PreviewFixtureBuilder.build(
+			new BankSnapshot(Collections.singletonList(new BankItemSnapshot(id, 1, 0))), CompositeItemCatalog.DEFAULT,
+			preset, GearStatsSource.NONE, ItemValueSource.NONE, CategoryOverrideSource.NONE,
+			BankLayoutPlan.defaultFor(preset), BankLayoutOptions.defaultFor(preset));
+		return preview.getPlannedItems().get(0).getLayoutTagKey();
+	}
+
+	@Test
 	public void reviewedItemsAndPlaceholdersLandInTheirTagInEveryAlchMode()
 	{
 		BankLayoutPlan plan = BankLayoutPlan.defaultFor(preset);

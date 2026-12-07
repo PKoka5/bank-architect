@@ -3262,3 +3262,5 @@
 29277	POTION	drink	Trapper's tipple: Hunter boosting ale (wiki rev 15192451)
 2130	SKILLING	cooking-material	Pot of cream: Cooking ingredient (wiki rev 15320996)
 19653	SKILLING	cooking-material	Golovanova fruit top: botanical pie ingredient (wiki rev 15327687)
+# Swappable off-hand tool variants function identically to their main-hand items.
+29777	TOOL	light-source	Bruma torch (off-hand): same as bruma torch 20720 (wiki rev 15284107)

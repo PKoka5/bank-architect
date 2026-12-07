@@ -29693,7 +29693,7 @@
 29774	Amy's saw (off-hand)	TOOL	tool	
 29775	Imcando hammer (off-hand)	TOOL	tool	
 29776	Imcando Hammer Offhand	TOOL	tool	
-29777	Bruma torch (off-hand)	CLEANUP	cleanup	
+29777	Bruma torch (off-hand)	TOOL	light-source	
 29778	Teleportscroll Spidercave Dummy	TELEPORT	teleport-scroll	
 29779	Teleportscroll Spidercave Selected Dummy	TELEPORT	teleport-scroll	
 29780	Pog Slayer Dummy Araxytes	CLEANUP	cleanup	
