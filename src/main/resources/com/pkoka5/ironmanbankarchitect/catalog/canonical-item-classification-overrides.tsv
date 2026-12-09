@@ -3264,3 +3264,12 @@
 19653	SKILLING	cooking-material	Golovanova fruit top: botanical pie ingredient (wiki rev 15327687)
 # Swappable off-hand tool variants function identically to their main-hand items.
 29777	TOOL	light-source	Bruma torch (off-hand): same as bruma torch 20720 (wiki rev 15284107)
+# Closed and open container variants are the same item and belong together.
+33384	TOOL	resource-container	Gem pouch: uncut gem container (wiki rev 15326402)
+33386	TOOL	resource-container	Open gem pouch: same as gem pouch 33384 (wiki rev 15326402)
+33389	TOOL	resource-container	Open gem satchel: same as gem satchel 33387 (wiki rev 15357197)
+33392	TOOL	resource-container	Open gem tote: same as gem tote 33390 (wiki rev 15357196)
+33393	TOOL	resource-container	Gem sack: uncut gem container (wiki rev 15419067)
+33395	TOOL	resource-container	Open gem sack: same as gem sack 33393 (wiki rev 15419067)
+27281	RUNE	rune-container	Divine rune pouch: holds four rune types, like rune pouch 12791 (wiki rev 15423671)
+27509	RUNE	rune-container	Divine rune pouch (l): like rune pouch (l) 24416 (wiki rev 15423671)

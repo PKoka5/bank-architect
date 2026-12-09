@@ -27226,7 +27226,7 @@
 27278	Tumekens Shadow Uncharged	CLEANUP	cleanup	
 27279	Thread of elidinis	TOOL	tool	
 27280	Thread Of Elidinis	TOOL	tool	
-27281	Divine rune pouch	CLEANUP	cleanup	
+27281	Divine rune pouch	RUNE	rune-container	
 27282	Divine Rune Pouch	CLEANUP	cleanup	
 27283	Breach of the scarab	CLEANUP	cleanup	
 27284	Breach Of The Scarab	CLEANUP	cleanup	
@@ -27454,7 +27454,7 @@
 27506	Hw22 Reward Wig05	CLEANUP	cleanup	
 27507	Halloween wig	CLEANUP	cleanup	
 27508	Hw22 Reward Wig06	CLEANUP	cleanup	
-27509	Divine rune pouch (l)	CLEANUP	cleanup	
+27509	Divine rune pouch (l)	RUNE	rune-container	
 27510	Divine Rune Pouch Trouver	CLEANUP	cleanup	
 27511	Kasonde's journal	CLEANUP	quest-item	
 27512	Tgod Journal	CLEANUP	cleanup	
@@ -33294,18 +33294,18 @@
 33381	Nosave World Damage Clamping	CLEANUP	cleanup	
 33382	Immaculate mole skin	CLEANUP	cleanup	
 33383	Immaculate Mole Skin	CLEANUP	cleanup	
-33384	Gem pouch	SKILLING	skilling	
+33384	Gem pouch	TOOL	resource-container	
 33385	Gem Pouch	SKILLING	skilling	
-33386	Open gem pouch	SKILLING	skilling	
+33386	Open gem pouch	TOOL	resource-container	
 33387	Gem satchel	TOOL	resource-container	
 33388	Gem Satchel	SKILLING	skilling	
-33389	Open gem satchel	SKILLING	skilling	
+33389	Open gem satchel	TOOL	resource-container	
 33390	Gem tote	TOOL	resource-container	
 33391	Gem Tote	SKILLING	skilling	
-33392	Open gem tote	SKILLING	skilling	
-33393	Gem sack	SKILLING	skilling	
+33392	Open gem tote	TOOL	resource-container	
+33393	Gem sack	TOOL	resource-container	
 33394	Gem Sack	SKILLING	skilling	
-33395	Open gem sack	SKILLING	skilling	
+33395	Open gem sack	TOOL	resource-container	
 33396	Null	CLEANUP	cleanup	
 33397	Bronze Cannonball Sidepanel	GEAR	ammo	
 33398	Iron Cannonball Sidepanel	GEAR	ammo	

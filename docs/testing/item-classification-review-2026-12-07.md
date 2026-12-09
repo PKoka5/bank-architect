@@ -9,8 +9,9 @@ override note. Related: [#57](https://github.com/PKoka5/bank-architect/issues/57
 ## What changed
 
 Only canonical item IDs were changed. Cert and placeholder definitions keep their
-entries. `compileItemRegistry` changed **64 records**, all listed in the override
-file under "Bank review 2026-12-07" and the moon key, uniform and off-hand blocks.
+entries. `compileItemRegistry` changed **72 records**, all listed in the override
+file under "Bank review 2026-12-07" and the moon key, uniform, off-hand and
+closed/open container blocks.
 
 | Family | IDs | Before | After |
 | --- | --- | --- | --- |
@@ -25,6 +26,8 @@ file under "Bank review 2026-12-07" and the moon key, uniform and off-hand block
 | Butler's uniform (Death on the Isle) | 29914–29916, 29918 | Bottom in Combat, top in Cleanup | Both Quest Items |
 | Functional items found in Cleanup or the wrong skill tab | 18 IDs, e.g. Belle's folly, Beef, Quetzal feed 29307, Gem satchel/tote, Facility bottles, Bottomless milk buckets, Ent branch | various | see override notes |
 | Bruma torch (off-hand) | 29777 | Cleanup | `TOOL / light-source`, like 20720 |
+| Gem pouch, satchel, tote, sack (closed and open) | 33384, 33386, 33389, 33392, 33393, 33395 | Resources | `TOOL / resource-container`, like the satchel and tote |
+| Divine rune pouch, and (l) | 27281, 27509 | Cleanup (Main preset) | `RUNE / rune-container`, like 12791 and 24416 |
 
 Amy's saw (off-hand) 29774 joins `tool.construction` directly after Amy's saw. No
 other family member moves; the `OrderedItemFamiliesTest` fingerprint records this.
@@ -42,13 +45,20 @@ battleaxes and tars were not rescued by that fallback.
 `BankReviewMisclassificationTest` pins the expected tag for every reviewed ID and the
 counterexamples above, for both presets, both Alch modes and placeholders. Mithril
 and Adamant battleaxe follow the literal Fixed Alch list. It also checks that each
-off-hand tool lands in the same tag as its main-hand variant.
+off-hand tool lands in the same tag as its main-hand variant, and that each divine rune
+pouch lands with its rune pouch. Every other closed/open container pair (coal bag, herb
+sack, seed box, log and forestry baskets, fish barrel, hunter pouches, reagent pouch)
+already shared a tag. The Fish sack barrel stays in Tools: unlike the fish barrel it is
+worn in the cape slot.
 
 `real-bank-fixture-2026-07-19.tsv` changes one row: Quetzal feed 29307 moves from
 Seeds & Farming to the Main tab (Teleports). Its Farming placement was inferred from
 the constant `HG_SEEDSACK`; the wiki describes a quetzal whistle charge.
 
 ## Reviewed simulation change
+
+The container and rune pouch fixes do not change any report: none of the eight IDs
+appears in the simulated banks.
 
 All four reports were compared with outputs from unchanged `main` (`adb973f`):
 

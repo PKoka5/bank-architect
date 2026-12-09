@@ -30,6 +30,8 @@ public class BankReviewMisclassificationTest
 		EXPECTED_TAGS.put(33124, "collection-log");
 		EXPECTED_TAGS.put(29307, "teleports");
 		for (int id : new int[]{33387, 33390, 33089, 33091}) EXPECTED_TAGS.put(id, "containers");
+		// Every Sailing gem container, closed and open.
+		for (int id : new int[]{33384, 33386, 33389, 33392, 33393, 33395}) EXPECTED_TAGS.put(id, "containers");
 		for (int id : new int[]{33074, 33077}) EXPECTED_TAGS.put(id, "tools");
 		EXPECTED_TAGS.put(31032, "ammo-components");
 		for (int id : new int[]{1793, 6014, 5418}) EXPECTED_TAGS.put(id, "produce");
@@ -74,6 +76,13 @@ public class BankReviewMisclassificationTest
 		{
 			assertEquals("Off-hand " + pair[1], tagOfOnlyItem(pair[0]), tagOfOnlyItem(pair[1]));
 		}
+	}
+
+	@Test
+	public void divineRunePouchesLandWithTheRunePouch()
+	{
+		assertEquals(tagOfOnlyItem(12791), tagOfOnlyItem(27281));
+		assertEquals(tagOfOnlyItem(24416), tagOfOnlyItem(27509));
 	}
 
 	private String tagOfOnlyItem(int id)
