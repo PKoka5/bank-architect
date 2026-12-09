@@ -1361,19 +1361,19 @@
 1360	Rune Axe	TOOL	tool	
 1361	Black axe	TOOL	tool	clue-required
 1362	Black Axe	TOOL	tool	
-1363	Iron battleaxe	SKILLING	skilling	
+1363	Iron battleaxe	GEAR	weapon	
 1364	Iron Battleaxe	SKILLING	skilling	
-1365	Steel battleaxe	SKILLING	skilling	
+1365	Steel battleaxe	GEAR	weapon	
 1366	Steel Battleaxe	SKILLING	skilling	
-1367	Black battleaxe	SKILLING	skilling	
+1367	Black battleaxe	GEAR	weapon	
 1368	Black Battleaxe	SKILLING	skilling	
-1369	Mithril battleaxe	SKILLING	skilling	
+1369	Mithril battleaxe	GEAR	weapon	
 1370	Mithril Battleaxe	SKILLING	skilling	
-1371	Adamant battleaxe	SKILLING	skilling	
+1371	Adamant battleaxe	GEAR	weapon	
 1372	Adamant Battleaxe	SKILLING	skilling	
 1373	Rune battleaxe	GEAR	gear	
 1374	Rune Battleaxe	GEAR	gear	
-1375	Bronze battleaxe	SKILLING	skilling	
+1375	Bronze battleaxe	GEAR	weapon	
 1376	Bronze Battleaxe	SKILLING	skilling	
 1377	Dragon battleaxe	GEAR	weapon	
 1378	Dragon Battleaxe	SKILLING	skilling	
@@ -1791,7 +1791,7 @@
 1790	Piedish Unfired	HERBLORE	herblore	
 1791	Unfired bowl	HERBLORE	herblore	
 1792	Bowl Unfired	HERBLORE	herblore	
-1793	Woad leaf	HERBLORE	herblore	
+1793	Woad leaf	FARMING	produce	
 1794	Bronze wire	SKILLING	crafting-material	
 1795	Bronzecraftwire	CLEANUP	cleanup	
 1796	Silver necklace	CLEANUP	quest-item	
@@ -1915,7 +1915,7 @@
 1914	Dwarven Stout	POTION	drink	
 1915	Grog	CLEANUP	cleanup	
 1916	Grog	CLEANUP	cleanup	
-1917	Beer	CLEANUP	cleanup	
+1917	Beer	POTION	drink	
 1918	Beer	CLEANUP	cleanup	
 1919	Beer glass	CLEANUP	cleanup	
 1920	Beer Glass	CLEANUP	cleanup	
@@ -2128,7 +2128,7 @@
 2127	Dwellberries	CLEANUP	quest-item	
 2128	Equa leaves	CLEANUP	cleanup	
 2129	Equa Leaves	CLEANUP	cleanup	
-2130	Pot of cream	CLEANUP	cleanup	
+2130	Pot of cream	SKILLING	cooking-material	
 2131	Pot Of Cream	CLEANUP	cleanup	
 2132	Raw beef	SKILLING	skilling	
 2133	Raw Beef	SKILLING	skilling	
@@ -2830,15 +2830,15 @@
 2829	Clue scroll (medium)	CLUE	treasure-trail	
 2830	Casket (medium)	CLEANUP	cleanup	
 2831	Clue scroll (medium)	CLUE	treasure-trail	
-2832	Key (medium)	CLEANUP	cleanup	
+2832	Key (medium)	CLUE	treasure-trail	
 2833	Clue scroll (medium)	CLUE	treasure-trail	
-2834	Key (medium)	CLEANUP	cleanup	
+2834	Key (medium)	CLUE	treasure-trail	
 2835	Clue scroll (medium)	CLUE	treasure-trail	
-2836	Key (medium)	CLEANUP	cleanup	
+2836	Key (medium)	CLUE	treasure-trail	
 2837	Clue scroll (medium)	CLUE	treasure-trail	
-2838	Key (medium)	CLEANUP	cleanup	
+2838	Key (medium)	CLUE	treasure-trail	
 2839	Clue scroll (medium)	CLUE	treasure-trail	
-2840	Key (medium)	CLEANUP	cleanup	
+2840	Key (medium)	CLUE	treasure-trail	
 2841	Clue scroll (medium)	CLUE	treasure-trail	
 2842	Challenge scroll (medium)	CLEANUP	cleanup	
 2843	Clue scroll (medium)	CLUE	treasure-trail	
@@ -3604,9 +3604,9 @@
 3603	Casket (medium)	CLEANUP	cleanup	
 3604	Clue scroll (medium)	CLUE	treasure-trail	
 3605	Clue scroll (medium)	CLUE	treasure-trail	
-3606	Key (medium)	CLEANUP	cleanup	
+3606	Key (medium)	CLUE	treasure-trail	
 3607	Clue scroll (medium)	CLUE	treasure-trail	
-3608	Key (medium)	CLEANUP	cleanup	
+3608	Key (medium)	CLUE	treasure-trail	
 3609	Clue scroll (medium)	CLUE	treasure-trail	
 3610	Clue scroll (medium)	CLUE	treasure-trail	
 3611	Clue scroll (medium)	CLUE	treasure-trail	
@@ -5416,7 +5416,7 @@
 5415	Basket Banana 4	CLEANUP	cleanup	
 5416	Bananas(5)	CLEANUP	cleanup	
 5417	Basket Banana 5	CLEANUP	cleanup	
-5418	Empty sack	CLEANUP	cleanup	
+5418	Empty sack	FARMING	produce-container	
 5419	Sack Empty	CLEANUP	cleanup	
 5420	Potatoes(1)	POTION	potion	
 5421	Sack Potato 1	CLEANUP	cleanup	
@@ -6012,7 +6012,7 @@
 6011	Marigold	CLEANUP	cleanup	
 6012	Nasturtiums	CLEANUP	cleanup	
 6013	Nasturtium	CLEANUP	cleanup	
-6014	Rosemary	CLEANUP	cleanup	
+6014	Rosemary	FARMING	produce	
 6015	Rosemary	CLEANUP	cleanup	
 6016	Cactus spine	HERBLORE	secondary	
 6017	Cactus Spine	HERBLORE	secondary	
@@ -6057,7 +6057,7 @@
 6056	Weeds	CLEANUP	cleanup	
 6057	Hay sack	CLEANUP	cleanup	
 6058	Hay sack	GEAR	gear	
-6059	Scarecrow	CLEANUP	cleanup	
+6059	Scarecrow	FARMING	farming	
 6060	Milking Stool	CLEANUP	cleanup	
 6061	Bronze bolts (p+)	GEAR	ammo	
 6062	Bronze bolts (p++)	GEAR	ammo	
@@ -6587,7 +6587,7 @@
 6586	Enchanted Onyx Amulet	GEAR	neck	
 6587	White claws	GEAR	weapon	
 6588	White Claws	CLEANUP	cleanup	
-6589	White battleaxe	SKILLING	skilling	
+6589	White battleaxe	GEAR	weapon	
 6590	White Battleaxe	SKILLING	skilling	
 6591	White dagger	GEAR	gear	
 6592	White Dagger	GEAR	gear	
@@ -7295,12 +7295,12 @@
 7294	Clue scroll (medium)	CLUE	treasure-trail	
 7295	Casket (medium)	CLEANUP	cleanup	
 7296	Clue scroll (medium)	CLUE	treasure-trail	
-7297	Key (medium)	CLEANUP	cleanup	
+7297	Key (medium)	CLUE	treasure-trail	
 7298	Clue scroll (medium)	CLUE	treasure-trail	
-7299	Key (medium)	CLEANUP	cleanup	
+7299	Key (medium)	CLUE	treasure-trail	
 7300	Clue scroll (medium)	CLUE	treasure-trail	
 7301	Clue scroll (medium)	CLUE	treasure-trail	
-7302	Key (medium)	CLEANUP	cleanup	
+7302	Key (medium)	CLUE	treasure-trail	
 7303	Clue scroll (medium)	CLUE	treasure-trail	
 7304	Clue scroll (medium)	CLUE	treasure-trail	
 7305	Clue scroll (medium)	CLUE	treasure-trail	
@@ -9733,8 +9733,8 @@
 9732	Elemental Mind Shield	GEAR	gear	
 9733	Mind helmet	GEAR	head	
 9734	Elem Mind Helm	GEAR	head	
-9735	Desert goat horn	CLEANUP	cleanup	
-9736	Goat horn dust	SKILLING	skilling	
+9735	Desert goat horn	HERBLORE	herblore	
+9736	Goat horn dust	HERBLORE	secondary	
 9737	Ground Desert Goat Horn	CLEANUP	cleanup	
 9738	Desert Goat Horn	CLEANUP	cleanup	
 9739	Combat potion(4)	POTION	potion-dose-4	
@@ -10140,14 +10140,14 @@
 10139	Hunting Raw Fish Special	SKILLING	skilling	
 10140	Burnt rainbow fish	GEAR	gear	
 10141	Hunting Raw Fish Special Burnt	SKILLING	skilling	
-10142	Guam tar	HERBLORE	herblore	
-10143	Marrentill tar	HERBLORE	clean-herb	
-10144	Tarromin tar	HERBLORE	clean-herb	
-10145	Harralander tar	HERBLORE	clean-herb	
-10146	Orange salamander	CLEANUP	cleanup	
-10147	Red salamander	CLEANUP	cleanup	
-10148	Black salamander	CLEANUP	cleanup	
-10149	Swamp lizard	CLEANUP	cleanup	
+10142	Guam tar	GEAR	ammo	
+10143	Marrentill tar	GEAR	ammo	
+10144	Tarromin tar	GEAR	ammo	
+10145	Harralander tar	GEAR	ammo	
+10146	Orange salamander	GEAR	weapon	
+10147	Red salamander	GEAR	weapon	
+10148	Black salamander	GEAR	weapon	
+10149	Swamp lizard	GEAR	weapon	
 10150	Noose wand	TOOL	skilling-utility	
 10151	Noose Wand	TOOL	skilling-utility	
 10152	Noose Wand Wood	TOOL	skilling-utility	
@@ -19651,7 +19651,7 @@
 19650	Slayer Helm I Red	GEAR	head	
 19651	Hosidius teleport	TELEPORT	teleport-tablet	
 19652	Nzone Teletab Kourend	TELEPORT	teleport-tablet	
-19653	Golovanova fruit top	CLEANUP	cleanup	
+19653	Golovanova fruit top	SKILLING	cooking-material	
 19654	Golovanova Top	CLEANUP	cleanup	
 19655	Golovanova Top	CLEANUP	cleanup	
 19656	Uncooked botanical pie	POTION	potion	
@@ -19759,7 +19759,7 @@
 19758	Clue scroll (medium)	CLUE	treasure-trail	
 19759	Challenge scroll (medium)	CLEANUP	cleanup	
 19760	Clue scroll (medium)	CLUE	treasure-trail	
-19761	Key (medium)	CLEANUP	cleanup	
+19761	Key (medium)	CLUE	treasure-trail	
 19762	Clue scroll (medium)	CLUE	treasure-trail	
 19763	Challenge scroll (medium)	CLEANUP	cleanup	
 19764	Clue scroll (medium)	CLUE	treasure-trail	
@@ -19810,7 +19810,7 @@
 19809	Clue scroll (elite)	CLUE	treasure-trail	
 19810	Clue scroll (elite)	CLUE	treasure-trail	
 19811	Clue scroll (elite)	CLUE	treasure-trail	
-19812	Key (elite)	CLEANUP	cleanup	
+19812	Key (elite)	CLUE	treasure-trail	
 19813	Clue scroll (elite)	CLUE	treasure-trail	
 19814	Clue scroll (easy)	CLUE	treasure-trail	
 19815	Casket (easy)	CLEANUP	cleanup	
@@ -27226,7 +27226,7 @@
 27278	Tumekens Shadow Uncharged	CLEANUP	cleanup	
 27279	Thread of elidinis	TOOL	tool	
 27280	Thread Of Elidinis	TOOL	tool	
-27281	Divine rune pouch	CLEANUP	cleanup	
+27281	Divine rune pouch	RUNE	rune-container	
 27282	Divine Rune Pouch	CLEANUP	cleanup	
 27283	Breach of the scarab	CLEANUP	cleanup	
 27284	Breach Of The Scarab	CLEANUP	cleanup	
@@ -27454,7 +27454,7 @@
 27506	Hw22 Reward Wig05	CLEANUP	cleanup	
 27507	Halloween wig	CLEANUP	cleanup	
 27508	Hw22 Reward Wig06	CLEANUP	cleanup	
-27509	Divine rune pouch (l)	CLEANUP	cleanup	
+27509	Divine rune pouch (l)	RUNE	rune-container	
 27510	Divine Rune Pouch Trouver	CLEANUP	cleanup	
 27511	Kasonde's journal	CLEANUP	quest-item	
 27512	Tgod Journal	CLEANUP	cleanup	
@@ -28761,10 +28761,10 @@
 28831	Immature tecu salamander	CLEANUP	cleanup	
 28832	Immature Mountain Salamander	CLEANUP	cleanup	
 28833	Immature Mountain Salamander	CLEANUP	cleanup	
-28834	Tecu salamander	CLEANUP	cleanup	
+28834	Tecu salamander	GEAR	weapon	
 28835	Mountain Salamander	CLEANUP	cleanup	
 28836	Mountain Salamander	CLEANUP	cleanup	
-28837	Irit tar	HERBLORE	herblore-supply	
+28837	Irit tar	GEAR	ammo	
 28838	Salamander Tar Mountain	CLEANUP	cleanup	
 28839	Wood camo top	GEAR	gear	
 28840	Null	GEAR	gear	
@@ -29204,7 +29204,7 @@
 29274	Hg Quetzalwhistle Enhanced	CLEANUP	cleanup	
 29275	Perfected quetzal whistle	TELEPORT	teleport	
 29276	Hg Quetzalwhistle Perfected	CLEANUP	cleanup	
-29277	Trapper's tipple	CLEANUP	cleanup	
+29277	Trapper's tipple	POTION	drink	
 29278	Trappers Tipple	CLEANUP	cleanup	
 29279	Trappers Tipple	CLEANUP	cleanup	
 29280	Mixed hide top	GEAR	body	
@@ -29234,7 +29234,7 @@
 29304	Hg Furpouch Large	CLEANUP	cleanup	
 29305	Hunter's spear	GEAR	gear	
 29306	Hg Hunter Spear	GEAR	gear	
-29307	Quetzal feed	FARMING	farming	
+29307	Quetzal feed	TELEPORT	teleport-charge	
 29308	Hg Seedsack	FARMING	farming	
 29309	Huntsman's kit	TOOL	hunter-tool	hunter-utility,resource-container
 29310	Huntsmans Kit	TOOL	hunter-tool	
@@ -29693,7 +29693,7 @@
 29774	Amy's saw (off-hand)	TOOL	tool	
 29775	Imcando hammer (off-hand)	TOOL	tool	
 29776	Imcando Hammer Offhand	TOOL	tool	
-29777	Bruma torch (off-hand)	CLEANUP	cleanup	
+29777	Bruma torch (off-hand)	TOOL	light-source	
 29778	Teleportscroll Spidercave Dummy	TELEPORT	teleport-scroll	
 29779	Teleportscroll Spidercave Selected Dummy	TELEPORT	teleport-scroll	
 29780	Pog Slayer Dummy Araxytes	CLEANUP	cleanup	
@@ -29830,11 +29830,11 @@
 29911	Prop sword	CLEANUP	quest-item	
 29912	Butler's tray	CLEANUP	quest-item	
 29913	Butler's tray	CLEANUP	quest-item	
-29914	Butler's uniform	CLEANUP	cleanup	
-29915	Butler's uniform	GEAR	gear	
-29916	Butler's uniform	CLEANUP	cleanup	
+29914	Butler's uniform	CLEANUP	quest-item	
+29915	Butler's uniform	CLEANUP	quest-item	
+29916	Butler's uniform	CLEANUP	quest-item	
 29917	Doti Butleruniform	CLEANUP	cleanup	
-29918	Butler's uniform	GEAR	gear	
+29918	Butler's uniform	CLEANUP	quest-item	
 29919	Doti Butleruniform Legs	GEAR	gear	
 29920	Costume needle	TOOL	tool	
 29921	Costumeneedle	CLEANUP	cleanup	
@@ -30021,11 +30021,11 @@
 30102	Huascavial	CLEANUP	cleanup	
 30103	Redberry antelope	CLEANUP	cleanup	
 30104	Huey Redberry Antelope	CLEANUP	cleanup	
-30105	Tooth half of key	SKILLING	skilling	
+30105	Tooth half of key	UNIQUE	key-material	
 30106	Varlamore Key Half 1	SKILLING	skilling	
-30107	Loop half of key	SKILLING	skilling	
+30107	Loop half of key	UNIQUE	key-material	
 30108	Varlamore Key Half 2	SKILLING	skilling	
-30109	Moon key	SKILLING	skilling	
+30109	Moon key	UNIQUE	reward-key	
 30110	Varlamore Key	SKILLING	skilling	
 30111	Helmet of the moon	GEAR	head	
 30112	Moon Helmet	GEAR	head	
@@ -30816,7 +30816,7 @@
 30897	Steel Ring	GEAR	ring	
 30898	Giant bones	SKILLING	skilling	
 30899	Giant Bones	SKILLING	skilling	
-30900	Shark lure	POTION	food	
+30900	Shark lure	SKILLING	skilling	
 30901	Shark Lure	POTION	food	
 30902	Minor beginner scroll case	CLEANUP	cleanup	
 30903	Scroll Case Beginner Minor	CLEANUP	cleanup	
@@ -30948,7 +30948,7 @@
 31029	Greenman Statue	CLEANUP	cleanup	
 31030	Greenman carving	CLEANUP	cleanup	
 31031	Greenman statue	CLEANUP	cleanup	
-31032	Ent branch	CLEANUP	cleanup	
+31032	Ent branch	SKILLING	ammo-component	
 31033	Ent Branch	CLEANUP	cleanup	
 31034	Greenman mask	CLEANUP	cleanup	
 31035	Greenman Mask	CLEANUP	cleanup	
@@ -31164,7 +31164,7 @@
 31245	Belle's folly (tarnished)	CLEANUP	cleanup	
 31246	Belles Folly Tarnished	CLEANUP	cleanup	
 31247	Belles Folly Tarnished	CLEANUP	cleanup	
-31248	Belle's folly	CLEANUP	cleanup	
+31248	Belle's folly	GEAR	weapon	
 31249	Belles Folly	CLEANUP	cleanup	
 31250	Belles Folly	CLEANUP	cleanup	
 31251	Broken hasta	CLEANUP	cleanup	
@@ -31373,19 +31373,19 @@
 31454	Ball of cotton	CLEANUP	cleanup	
 31455	Ball Of Cotton	CLEANUP	cleanup	
 31456	Ball Of Cotton	CLEANUP	cleanup	
-31457	Hemp	CLEANUP	cleanup	
+31457	Hemp	SKILLING	textile	
 31458	Hemp	CLEANUP	cleanup	
 31459	Hemp	CLEANUP	cleanup	
-31460	Cotton boll	CLEANUP	cleanup	
+31460	Cotton boll	SKILLING	textile	
 31461	Cotton Boll	CLEANUP	cleanup	
 31462	Cotton Boll	CLEANUP	cleanup	
-31463	Linen yarn	CLEANUP	cleanup	
+31463	Linen yarn	SKILLING	textile	
 31464	Linen Yarn	CLEANUP	cleanup	
 31465	Linen Yarn	CLEANUP	cleanup	
-31466	Hemp yarn	CLEANUP	cleanup	
+31466	Hemp yarn	SKILLING	textile	
 31467	Hemp Yarn	CLEANUP	cleanup	
 31468	Hemp Yarn	CLEANUP	cleanup	
-31469	Cotton yarn	CLEANUP	cleanup	
+31469	Cotton yarn	SKILLING	textile	
 31470	Cotton Yarn	CLEANUP	cleanup	
 31471	Cotton Yarn	CLEANUP	cleanup	
 31472	Bolt of linen	SKILLING	textile	
@@ -31394,7 +31394,7 @@
 31475	Bolt of canvas	SKILLING	textile	
 31476	Bolt Of Canvas	SKILLING	textile	
 31477	Bolt Of Canvas	SKILLING	textile	
-31478	Bolt of cotton	GEAR	gear	
+31478	Bolt of cotton	SKILLING	textile	
 31479	Bolt Of Cotton	GEAR	gear	
 31480	Bolt Of Cotton	GEAR	gear	
 31481	Elkhorn coral	CLEANUP	cleanup	
@@ -32989,10 +32989,10 @@
 33071	Sw Slayer Helm I Hooded	GEAR	head	
 33072	Hooded slayer helmet (i)	GEAR	head	
 33073	Pvpa Slayer Helm I Hooded	GEAR	head	
-33074	Facility bottle (empty)	CLEANUP	cleanup	
+33074	Facility bottle (empty)	TOOL	sailing-utility	
 33075	Sailing Facility Bottle Empty	CLEANUP	cleanup	
 33076	Sailing Facility Bottle Empty	CLEANUP	cleanup	
-33077	Facility bottle (full)	CLEANUP	cleanup	
+33077	Facility bottle (full)	TOOL	sailing-utility	
 33078	Brew Red Rum	POTION	potion	
 33079	Brew Blue Rum	POTION	potion	
 33080	25th anniversary helmet	GEAR	head	
@@ -33004,9 +33004,9 @@
 33086	25th anniversary 5x5 hat	CLEANUP	cleanup	
 33087	25Th Anniversary Hat	CLEANUP	cleanup	
 33088	Null	CLEANUP	cleanup	
-33089	Bottomless milk bucket	CLEANUP	cleanup	
+33089	Bottomless milk bucket	TOOL	utility-container	
 33090	Bottomless Milk Bucket Filled	CLEANUP	cleanup	
-33091	Bottomless milk bucket (empty)	CLEANUP	cleanup	
+33091	Bottomless milk bucket (empty)	TOOL	utility-container	
 33092	Bottomless Milk Bucket	CLEANUP	cleanup	
 33093	Cow slippers	CLEANUP	cleanup	
 33094	Cow Slippers	CLEANUP	cleanup	
@@ -33039,7 +33039,7 @@
 33121	Hg Quetzalwhistle Perfected Infinite	CLEANUP	cleanup	
 33122	Annihilation exit portal blueprints	TELEPORT	teleport	
 33123	Poh Exit Portal Wilderness Theme	TELEPORT	teleport	
-33124	Beef	CLEANUP	cleanup	
+33124	Beef	CLUE	collection-pet	
 33125	Cowbosspet	CLEANUP	cleanup	
 33126	The groats principles	CLEANUP	quest-item	
 33127	Cowquest Husbandry Book	CLEANUP	cleanup	
@@ -33294,18 +33294,18 @@
 33381	Nosave World Damage Clamping	CLEANUP	cleanup	
 33382	Immaculate mole skin	CLEANUP	cleanup	
 33383	Immaculate Mole Skin	CLEANUP	cleanup	
-33384	Gem pouch	SKILLING	skilling	
+33384	Gem pouch	TOOL	resource-container	
 33385	Gem Pouch	SKILLING	skilling	
-33386	Open gem pouch	SKILLING	skilling	
-33387	Gem satchel	SKILLING	skilling	
+33386	Open gem pouch	TOOL	resource-container	
+33387	Gem satchel	TOOL	resource-container	
 33388	Gem Satchel	SKILLING	skilling	
-33389	Open gem satchel	SKILLING	skilling	
-33390	Gem tote	SKILLING	skilling	
+33389	Open gem satchel	TOOL	resource-container	
+33390	Gem tote	TOOL	resource-container	
 33391	Gem Tote	SKILLING	skilling	
-33392	Open gem tote	SKILLING	skilling	
-33393	Gem sack	SKILLING	skilling	
+33392	Open gem tote	TOOL	resource-container	
+33393	Gem sack	TOOL	resource-container	
 33394	Gem Sack	SKILLING	skilling	
-33395	Open gem sack	SKILLING	skilling	
+33395	Open gem sack	TOOL	resource-container	
 33396	Null	CLEANUP	cleanup	
 33397	Bronze Cannonball Sidepanel	GEAR	ammo	
 33398	Iron Cannonball Sidepanel	GEAR	ammo	
