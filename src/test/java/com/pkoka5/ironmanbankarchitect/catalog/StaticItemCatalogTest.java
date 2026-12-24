@@ -169,6 +169,7 @@ public class StaticItemCatalogTest
 		Set<Integer> uniqueIds = new HashSet<>(VERIFIED_PHASE_B_ITEM_IDS);
 		uniqueIds.add(34024);
 		uniqueIds.add(34401);
+		uniqueIds.addAll(Arrays.asList(34404, 34407, 34410, 34413, 34416, 34419, 34422, 34425, 34428)); // Elemental amulets and gems.
 		assertEquals(uniqueIds.size(), StaticItemCatalog.INSTANCE.size());
 	}
 
