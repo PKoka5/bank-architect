@@ -38,7 +38,7 @@ public class RangedMagicPrimaryTest
 		for (String style:Arrays.asList("ranged","magic"))
 		{
 			Map<Integer,int[]> facts=PrimaryGearSelector.load(getClass().getResourceAsStream(style+"-primary-candidates.tsv"));
-			assertEquals(style.equals("ranged")?437:443,facts.size());
+			assertEquals(style.equals("ranged")?437:448,facts.size());
 			Set<Integer> slots=new HashSet<>();
 			facts.forEach((id,fact) -> {
 				assertTrue("registered "+style+" candidate "+id,CompositeItemCatalog.DEFAULT.findById(id).isPresent());

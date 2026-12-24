@@ -9,6 +9,8 @@ Get-Content (Join-Path $repo 'src/main/resources/com/pkoka5/ironmanbankarchitect
 }
 $facts=@{ranged=@{};magic=@{}}
 $registry[34401]='Necklace of Fangs' # Exact live Wiki identity, supplied by StaticItemCatalog until the next registry refresh.
+$elementalAmulets=[ordered]@{34407='Amulet of air';34413='Amulet of water';34419='Amulet of earth';34425='Amulet of fire';34428='Elemental amulet'}
+foreach($entry in $elementalAmulets.GetEnumerator()){$registry[[int]$entry.Key]=$entry.Value} # Released 2 September 2026; same StaticItemCatalog supplement.
 function Add-Fact($style,$id,$slot,$kind,$band,$rank,$ticks,$hands,$group,$version,$source) {
     $id=[int]$id
     if(!$registry.ContainsKey($id)){throw "Unregistered candidate $id ($version)"}
@@ -60,6 +62,10 @@ foreach($style in @('ranged','magic')) {
 # Released 20 October; canonical raid IDs already verified against the pinned release snapshot.
 Add-Fact 'ranged' 34681 8 2 65 950 3 2 'ascension-crossbows' 'Ascension crossbows' 'https://oldschool.runescape.wiki/w/Ascension_crossbows'
 Add-Fact 'ranged' 34401 4 2 0 700 0 0 'fangs' 'Necklace of Fangs' 'https://oldschool.runescape.wiki/w/Necklace_of_Fangs'
+foreach($entry in $elementalAmulets.GetEnumerator()) {
+    $combined=[int]$entry.Key -eq 34428
+    Add-Fact 'magic' $entry.Key 4 2 0 $(if($combined){550}else{525}) 0 0 $(if($combined){'elemental-amulet'}else{'elemental-single'}) $entry.Value ('https://oldschool.runescape.wiki/w/'+$entry.Value.Replace(' ','_'))
+}
 Add-Fact 'magic' 34725 8 1 24 540 3 2 'zorya-tome' "Zorya's tome#Charged" "https://oldschool.runescape.wiki/w/Zorya%27s_tome"
 Add-Fact 'magic' 34727 8 0 0 0 0 0 'zorya-tome' "Zorya's tome#Uncharged" "https://oldschool.runescape.wiki/w/Zorya%27s_tome"
 foreach($style in @('ranged','magic')) {

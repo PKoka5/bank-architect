@@ -9,3 +9,12 @@
 149	Super attack (1)	POTION	dose-1	super-attack,dose-1,partial-dose	herblore.super-attack.1
 34024	Jeweller's chisel	TOOL	crafting-tool		
 34401	Necklace of Fangs	GEAR	neck		
+34404	Air diamond	UNIQUE	equipment-upgrade		
+34407	Amulet of air	GEAR	neck	magic-gear	
+34410	Water sapphire	UNIQUE	equipment-upgrade		
+34413	Amulet of water	GEAR	neck	magic-gear	
+34416	Earth emerald	UNIQUE	equipment-upgrade		
+34419	Amulet of earth	GEAR	neck	magic-gear	
+34422	Fire ruby	UNIQUE	equipment-upgrade		
+34425	Amulet of fire	GEAR	neck	magic-gear	
+34428	Elemental amulet	GEAR	neck	magic-gear	
