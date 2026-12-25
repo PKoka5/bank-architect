@@ -831,7 +831,7 @@ public final class TabRouteAdvisor
 						&& changesOnlyKeptOrder(pinnedActualItemIds, actualItemIds, plan, tabCounts)))
 			{
 				pin(actualItemIds, tabCounts, alternative);
-				return alternative;
+				return pinnedAssessment;
 			}
 			return Assessment.blocked(Status.MANUAL_RECOVERY_REQUIRED,
 				pinnedAssessment.getProgress(), List.of());
@@ -855,6 +855,16 @@ public final class TabRouteAdvisor
 			pinnedActualItemIds = Arrays.copyOf(actualItemIds, actualItemIds.length);
 			pinnedTabCounts = Arrays.copyOf(tabCounts, tabCounts.length);
 			pinnedFocusTab = focusTabNumber;
+			// A fresh assessment knows only the remaining misplaced items.
+			// Carry the session total across accepted snapshots in this recovery phase.
+			Progress current = assessment.getProgress();
+			if (current.getPhase() == Phase.RECOVERING && pinnedAssessment != null
+				&& pinnedAssessment.getProgress().getPhase() == Phase.RECOVERING)
+			{
+				int total = Math.max(pinnedAssessment.getProgress().getTotal(), current.getTotal());
+				assessment = Assessment.ready(assessment.getMove().get(),
+					Progress.outsideSorting(Phase.RECOVERING, total - current.getTotal(), total));
+			}
 			pinnedAssessment = assessment;
 			clearPending();
 		}

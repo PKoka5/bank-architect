@@ -551,6 +551,32 @@ public class TabRouteAdvisorTest
 	}
 
 	@Test
+	public void recoveryTracksCompletedItemsUntilThePhaseEnds()
+	{
+		BankTabPlan plan = plan(items(9), items(1), items(2, 3, 4));
+		Session session = new Session();
+		int[] before = {1, 2, 3, 4, 9};
+		int[] after = {1, 3, 4, 2, 9};
+		Assessment start = session.assess(before, plan, counts(3, 1));
+		assertEquals(Phase.RECOVERING, start.getProgress().getPhase());
+		assertEquals(2, start.getProgress().getTotal());
+		assertEquals(0, start.getProgress().getCompleted());
+
+		Assessment next = session.assess(after, plan, counts(2, 2));
+		assertEquals(Status.READY, next.getStatus());
+		assertEquals(1, next.getProgress().getCompleted());
+		assertEquals(2, next.getProgress().getTotal());
+		assertEquals(50, session.assess(after, plan, counts(2, 2)).getProgress().getPercent());
+		assertEquals(Phase.SORTING, session.assess(new int[]{1, 4, 2, 3, 9},
+			plan, counts(1, 3)).getProgress().getPhase());
+
+		session.reset();
+		Assessment fresh = session.assess(after, plan, counts(2, 2));
+		assertEquals(1, fresh.getProgress().getTotal());
+		assertEquals(0, fresh.getProgress().getCompleted());
+	}
+
+	@Test
 	public void sessionAcknowledgesNumberedAndMainRecoveryTransitions()
 	{
 		BankTabPlan plan = plan(items(9), items(1, 2), items(3, 4));
