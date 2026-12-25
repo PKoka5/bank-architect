@@ -430,6 +430,34 @@ public class CustomPresetsTest
 			}
 	}
 
+	@Test public void capturedCategoryFollowsMergeThenEmptyTabMoveAcrossRestart() throws Exception
+	{
+		for (String base : Arrays.asList("Ironman", "Main"))
+		{
+			Fixture fixture = new Fixture(new LinkedHashMap<>());
+			fixture.model.selectPresetChoice(base);
+			BankLayoutPlan plan = fixture.model.plan().withTagAt("food", 5).withTagAt("gear", 7);
+			for (String tag : plan.getTagKeys(5))
+				if (!"food".equals(tag)) plan = plan.withTagAt(tag, 8);
+			fixture.model.saveProfile("Snapshot", plan);
+			fixture.storeOrders("v2|5:385,333|7:4151|c:385#0:5:food:food|c:333#0:5:food:food"
+				+ "|c:4151#0:7:gear:gear|c:995#0:3:currency:currency");
+			fixture.model.save(plan.withTagAt("food", 7));
+			assertTrue(fixture.model.plan().getTagKeys(5).isEmpty());
+			assertEquals(7, fixture.model.options().itemOrders().destinations().get("385#0").tab);
+			fixture.queueMove(5, 9);
+			fixture.completeMove(true);
+			Fixture restarted = new Fixture(fixture.values);
+			BlueprintItemOrders saved = restarted.model.options().itemOrders();
+			assertEquals(6, restarted.model.plan().destinationOf("food"));
+			for (String key : Arrays.asList("385#0", "333#0", "4151#0"))
+				assertEquals(6, saved.destinations().get(key).tab);
+			assertEquals(3, saved.destinations().get("995#0").tab);
+			restarted.model.save(restarted.model.plan().withTagAt("food", 0));
+			assertEquals(0, restarted.model.options().itemOrders().destinations().get("385#0").tab);
+		}
+	}
+
 	@Test public void tabMovePreservesCapturedRoutesDormantOrdersAndIndependentProfiles() throws Exception
 	{
 		for (String base : Arrays.asList("Ironman", "Main"))
