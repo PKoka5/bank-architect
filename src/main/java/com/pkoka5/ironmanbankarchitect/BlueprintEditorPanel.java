@@ -317,14 +317,28 @@ final class BlueprintEditorPanel extends JPanel
 	private void resetTab()
 	{
 		if (latest == null || draft != null || saving || tabs.getSelectedIndex() < 0) return;
-		persist(tabs.getSelectedIndex(), Collections.emptyList(), latest, model.editingContext());
-	}
-
-	private void persist(int tab, List<Integer> ids, BankOrganizationPreview expected, String expectedContext)
-	{
+		int tab = tabs.getSelectedIndex();
+		BankOrganizationPreview expected = latest;
+		String expectedContext = model.editingContext();
+		boolean keep = false;
+		if (hasDestinations(tab))
+		{
+			Object[] choices = {"Order only", "Order and moved items", "Cancel"};
+			int choice = JOptionPane.showOptionDialog(this,
+				"Reset the order and keep items in this tab, or also clear their saved destinations?",
+				"Reset tab order", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
+			if (choice != 0 && choice != 1) return;
+			keep = choice == 0;
+		}
 		saving = true;
 		refreshControls();
-		model.saveItemOrder(tab, ids, expected, expectedContext, this::saved);
+		if (keep) model.resetOrderOnly(tab, expected, expectedContext, this::saved);
+		else model.saveItemOrder(tab, Collections.emptyList(), expected, expectedContext, this::saved);
+	}
+
+	private boolean hasDestinations(int tab)
+	{
+		return model.options().itemOrders().destinations().values().stream().anyMatch(route -> route.tab == tab);
 	}
 
 	private void saved(boolean success)
@@ -495,7 +509,8 @@ final class BlueprintEditorPanel extends JPanel
 		undo.setEnabled(editing && draft.canUndo() && !saving);
 		cancel.setEnabled(editing && !saving);
 		save.setEnabled(editing && !stale && !saving);
-		reset.setEnabled(ready && !editing && latest.getCategories().get(tabs.getSelectedIndex()).hasManualOrder());
+		reset.setEnabled(ready && !editing && (latest.getCategories().get(tabs.getSelectedIndex()).hasManualOrder()
+			|| hasDestinations(tabs.getSelectedIndex())));
 		capture.setEnabled(ready && !editing);
 		review.setEnabled(ready && !editing);
 		moveMode.setEnabled(editing && !stale && !saving);
@@ -510,7 +525,7 @@ final class BlueprintEditorPanel extends JPanel
 			BankCategoryPreview selected = latest.getCategories().get(tabs.getSelectedIndex());
 			status.setText(keepCurrentOrder.isSelected()
 				? "Current bank order is kept during guidance. Preview shows saved/automatic order; items still move between tabs."
-				: (model.options().itemOrders().isCaptured() ? "Saved current bank" : selected.getCategory().getName()) + (selected.hasManualOrder()
+				: (model.options().itemOrders().isCaptured() ? "Saved current bank" : selected.getCategory().getName()) + (model.options().itemOrders().hasTab(tabs.getSelectedIndex())
 				? " — Manual item order" : " — Automatic item order"));
 		}
 		else status.setText("Waiting for bank analysis...");

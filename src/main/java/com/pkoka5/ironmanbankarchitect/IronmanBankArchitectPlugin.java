@@ -683,6 +683,15 @@ public final class IronmanBankArchitectPlugin extends Plugin
 			}
 
 			@Override
+			public void resetOrderOnly(int tab, BankOrganizationPreview expected, String expectedContext,
+				Consumer<Boolean> completed)
+			{
+				updateBlueprint(expected, expectedContext, completed, live ->
+					tab >= 0 && tab < expected.getCategories().size() && storeItemOrders(activeProfileName(),
+						activeOptions().itemOrders().withTab(tab, Collections.emptyList())));
+			}
+
+			@Override
 			public void saveItemOrder(int tab, List<Integer> itemIds,
 				BankOrganizationPreview expected, String expectedContext,
 				Consumer<Boolean> completed)

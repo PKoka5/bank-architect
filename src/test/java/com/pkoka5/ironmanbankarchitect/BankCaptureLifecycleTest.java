@@ -101,6 +101,32 @@ public class BankCaptureLifecycleTest
 	}
 
 	@Test
+	public void orderOnlyKeepsCapturedDestinationsUntilFullReset() throws Exception
+	{
+		Fixture fixture = new Fixture();
+		fixture.items = new Item[]{new Item(2347, 1), new Item(995, 100), new Item(1755, 1)};
+		fixture.tabOneCount = 2;
+		fixture.queue("Captured");
+		fixture.complete();
+		BlueprintItemOrders before = fixture.model.options().itemOrders();
+		assertTrue(before.hasTab(1));
+		fixture.model.resetOrderOnly(1, fixture.preview, fixture.model.editingContext(), fixture.result::set);
+		fixture.complete();
+		assertEquals(Boolean.TRUE, fixture.result.get());
+		BlueprintItemOrders after = fixture.model.options().itemOrders();
+		assertFalse(after.hasTab(1));
+		assertTrue(after.hasTab(0));
+		assertEquals(before.destinations().keySet(), after.destinations().keySet());
+		assertEquals(Arrays.asList(2347, 995), ids(before.apply(fixture.preview, fixture.plan), 1));
+		assertEquals(Arrays.asList(995, 2347), ids(after.apply(fixture.preview, fixture.plan), 1));
+		fixture.model.saveItemOrder(1, Collections.emptyList(), fixture.preview,
+			fixture.model.editingContext(), fixture.result::set);
+		fixture.complete();
+		assertEquals(Boolean.TRUE, fixture.result.get());
+		assertEquals(before.resetTab(1).serialize(), fixture.model.options().itemOrders().serialize());
+	}
+
+	@Test
 	public void aNewerAnalysisRejectsAQueuedCaptureWithoutChangingConfiguration() throws Exception
 	{
 		Fixture fixture = new Fixture();

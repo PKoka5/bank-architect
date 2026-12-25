@@ -42,6 +42,8 @@ interface BankLayoutModel
 	void saveBlockOrder(String tagKey, List<String> blockKeys);
 	void captureCurrentBank(String name, BankOrganizationPreview expected,
 		String expectedContext, Consumer<Boolean> completed);
+	void resetOrderOnly(int tab, BankOrganizationPreview expected, String expectedContext,
+		Consumer<Boolean> completed);
 	void saveItemOrder(int tab, List<Integer> itemIds, BankOrganizationPreview expected,
 		String expectedContext, Consumer<Boolean> completed);
 	void saveBlueprintEdit(Map<Integer, List<Integer>> orders,

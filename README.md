@@ -181,8 +181,9 @@ You still move every real bank item manually.
 
 Manual item order takes priority over automatic shapes and block arrangements.
 Absent items keep their saved relative positions for when they return; new items
-append. **Reset tab order** restores automatic ordering and releases individual
-items moved into that tab. It preserves category corrections made through the bank
+append. **Reset tab order** restores automatic ordering. If the tab has saved
+destinations, choose **Order only** to keep them or **Order and moved items**
+to release them. Both choices preserve category corrections made through the bank
 menu. A saved cross-tab destination becomes inactive if you change that item's
 category correction or move its destination tag to another tab.
 
@@ -216,7 +217,7 @@ mixed-category tabs and placeholders. Missing items keep their saved positions f
 when they return; new items follow their automatic category placement and append.
 Category changes do not undo captured positions. **Assign category...** in the item
 editor can move an individual item again, and **Reset tab order** releases the saved
-positions in that tab. Use the header preset chooser to switch back to your previous layout.
+positions in that tab when you choose **Order and moved items**. Use the header preset chooser to switch back to your previous layout.
 
 Remove bank fillers before saving. If bank contents, the active layout or the
 analysis changes while saving, nothing is overwritten; analyze and try again.
