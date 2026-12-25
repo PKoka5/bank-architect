@@ -66,6 +66,9 @@ from bank-resizing plugins are not currently supported.
 3. **Prepare the bank:** open the vanilla **All items** view and clear bank
    search and bank-tag filters. Either rearrange mode works; **Insert** mode
    usually needs fewer drags than **Swap** and the guide reports both counts.
+   Enable **Auto rearrange guidance** with **Show next manual move** to compare
+   remaining drags plus one click for switching modes. **Auto tie preference**
+   decides equal totals. Switch modes manually when prompted.
 4. **Follow manual guidance:** select **Sorting Guide**. The overlay describes
    one supported manual tab or item move at a time. Where suitable, it suggests
    moving neighboring tabs as a whole to preserve their contents. You perform
