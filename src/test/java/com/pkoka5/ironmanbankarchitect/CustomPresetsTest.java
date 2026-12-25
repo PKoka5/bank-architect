@@ -150,6 +150,30 @@ public class CustomPresetsTest
 		assertEquals(before, fixture.values);
 	}
 
+	@Test public void oppositePotionChoicesSurviveProfileSwitchesAndRestart() throws Exception
+	{
+		Fixture fixture = new Fixture(new LinkedHashMap<>());
+		field(fixture.plugin, "guideController", new BankGuideController());
+		fixture.model.selectPresetChoice("Ironman");
+		fixture.configChanged("potionDoses", "GRAB_AREA", "BY_FAMILY");
+		String iron = fixture.model.selectedPresetChoice();
+		fixture.model.selectPresetChoice("Main");
+		fixture.configChanged("potionDoses", "BY_FAMILY", "GRAB_AREA");
+		String main = fixture.model.selectedPresetChoice();
+		Fixture restarted = new Fixture(fixture.values);
+		assertEquals(main, restarted.model.selectedPresetChoice());
+		assertEquals(PotionDoseOrder.GRAB_AREA, restarted.model.options().potionDoses());
+		restarted.model.selectPresetChoice(iron);
+		assertEquals(PotionDoseOrder.BY_FAMILY, restarted.model.options().potionDoses());
+		Fixture again = new Fixture(restarted.values);
+		assertEquals(iron, again.model.selectedPresetChoice());
+		assertEquals(PotionDoseOrder.BY_FAMILY, again.model.options().potionDoses());
+		again.model.selectPresetChoice(main);
+		assertEquals(PotionDoseOrder.GRAB_AREA, again.model.options().potionDoses());
+		again.model.selectPresetChoice("Ironman");
+		assertEquals(PotionDoseOrder.GRAB_AREA, again.model.options().potionDoses());
+	}
+
 	@Test public void mainRemembersGrabAreaWithoutChangingTheBundledDefault() throws Exception
 	{
 		Fixture fixture = new Fixture(new LinkedHashMap<>());
