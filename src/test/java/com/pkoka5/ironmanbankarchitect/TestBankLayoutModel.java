@@ -38,6 +38,12 @@ abstract class TestBankLayoutModel implements BankLayoutModel
 		completed.accept(false);
 	}
 
+	@Override public void resetOrderOnly(int tab, BankOrganizationPreview expected, String expectedContext,
+		Consumer<Boolean> completed)
+	{
+		completed.accept(false);
+	}
+
 	@Override public void saveItemOrder(int tab, List<Integer> itemIds, BankOrganizationPreview expected,
 		String expectedContext, Consumer<Boolean> completed)
 	{

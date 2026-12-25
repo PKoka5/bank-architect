@@ -38,6 +38,24 @@ public class BlueprintItemOrdersTest
 			BlueprintItemOrders.parse(orders.serialize()), CategoryOverrideSource.NONE), target));
 	}
 
+	@Test public void orderOnlyPreservesMovedCopiesAndOtherTabsOnBothPresets()
+	{
+		for (BankPreset preset : Arrays.asList(BankPresets.IRONMAN, BankPresets.MAIN))
+		{
+			BankLayoutPlan plan = BankLayoutPlan.defaultFor(preset);
+			int target = plan.destinationOf("tools");
+			int source = plan.destinationOf("gear");
+			BlueprintItemOrders saved = BlueprintItemOrders.EMPTY.withTab(target, Arrays.asList(4151, 2347))
+				.withTab(source, Collections.singletonList(4151)).withDestinations(Collections.singletonMap(
+					"4151#1", new BlueprintItemOrders.Destination(target, "gear", "tools")));
+			BlueprintItemOrders reloaded = BlueprintItemOrders.parse(saved.withTab(target, Collections.emptyList()).serialize());
+			assertFalse(reloaded.hasTab(target));
+			assertTrue(reloaded.hasTab(source));
+			assertEquals(target, reloaded.destinations().get("4151#1").tab);
+			assertEquals(saved.resetTab(target).serialize(), reloaded.resetTab(target).serialize());
+		}
+	}
+
 	@Test public void crossTabMoveSurvivesReloadAndMovesOnlyOnePhysicalCopy()
 	{
 		BankLayoutPlan plan = BankLayoutPlan.defaultFor(BankPresets.IRONMAN);
