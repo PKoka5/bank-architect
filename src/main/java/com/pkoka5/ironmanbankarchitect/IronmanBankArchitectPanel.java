@@ -875,7 +875,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	{
 		return LAYOUT_EDITOR_HELP + "Header arrows move whole blueprint tabs, including saved item positions. "
 			+ (bankLayoutModel.preset().getType() == BankPresetType.MAIN
-			? "Main keeps potion families in dose order 4 to 1. Herbs run by stage: grimy, clean, seeds, unfinished."
+			? "Main defaults to potion families in dose order 4 to 1. Herbs run by stage: grimy, clean, seeds, unfinished."
 			: "Ironman puts complete Herblore recipes first; incomplete ingredients run by kind. Moving Part Doses beside Potions keeps all ingredients compact.");
 	}
 
