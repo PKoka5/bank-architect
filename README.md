@@ -214,7 +214,8 @@ layout. Existing names get a numbered suffix.
 Analyze again or reopen the bank: these saved positions remain the target, including
 mixed-category tabs and placeholders. Missing items keep their saved positions for
 when they return; new items follow their automatic category placement and append.
-Category changes do not undo captured positions. **Assign category...** in the item
+Changing an individual item’s category keeps its captured position. Moving a
+category in Tab Layout moves its captured items to the new tab. **Assign category...** in the item
 editor can move an individual item again, and **Reset tab order** releases the saved
 positions in that tab. Use the header preset chooser to switch back to your previous layout.
 

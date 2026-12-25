@@ -198,6 +198,20 @@ public final class BlueprintItemOrders
 
 	public Map<String, Destination> destinations() { return destinations; }
 
+	/** An explicit category move supersedes that category's captured bank positions. */
+	public BlueprintItemOrders followMovedTags(BankLayoutPlan before, BankLayoutPlan after)
+	{
+		if (!isCaptured()) return this;
+		Map<String, Destination> changes = new LinkedHashMap<>();
+		destinations.forEach((key, target) -> {
+			if (!target.captured) return;
+			int tab = after.destinationOf(target.tag);
+			if (tab >= 0 && tab != target.tab && tab != before.destinationOf(target.tag))
+				changes.put(key, new Destination(tab, target.originalTag, target.tag, true));
+		});
+		return changes.isEmpty() ? this : withDestinations(changes);
+	}
+
 	/** Remap stored records directly, including absent items and captured routes. */
 	public BlueprintItemOrders withDestinationMoved(int from, int to)
 	{

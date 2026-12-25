@@ -824,8 +824,17 @@ public final class IronmanBankArchitectPlugin extends Plugin
 			public void save(BankLayoutPlan plan)
 			{
 				if (!ensureCustom()) return;
-				storeProfiles(savedProfiles().withProfile(activeProfileName(), plan.completedFor(activePreset()).serialize()));
-				settings().set("tabOrder", plan.completedFor(activePreset()).serialize());
+				BankLayoutPlan updated = plan.completedFor(activePreset());
+				BlueprintItemOrders previous = activeOptions().itemOrders();
+				BlueprintItemOrders moved = previous.followMovedTags(activePlan(), updated);
+				if (moved != previous)
+				{
+					BlueprintOrderProfiles orders = BlueprintOrderProfiles.parse(settings().get("blueprintOrdersByProfile", ""));
+					orders.put(activeProfileName(), moved);
+					settings().set("blueprintOrdersByProfile", orders.serialize());
+				}
+				storeProfiles(savedProfiles().withProfile(activeProfileName(), updated.serialize()));
+				settings().set("tabOrder", updated.serialize());
 				analyzeBank();
 			}
 

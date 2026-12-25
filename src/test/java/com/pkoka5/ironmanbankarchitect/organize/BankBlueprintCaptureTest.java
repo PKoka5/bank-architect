@@ -142,6 +142,18 @@ public class BankBlueprintCaptureTest
 		assertPhysicalBank(physical(new int[]{4151}, new int[]{2347, 995, 11840}), reloaded.apply(returned, PLAN));
 	}
 
+	@Test public void mergingCapturedGearIntoMainLeavesNoNumberedTabInTheGuide()
+	{
+		BankOrganizationPreview preview = automatic(item(995, "currency"), item(4151, "gear"));
+		BlueprintItemOrders captured = BlueprintItemOrders.capture(
+			physical(new int[]{995}, new int[]{4151}), preview, BlueprintItemOrders.EMPTY);
+		BankLayoutPlan merged = PLAN.withTagAt("gear", 0);
+		BlueprintItemOrders saved = BlueprintItemOrders.parse(captured.followMovedTags(PLAN, merged).serialize());
+		BankOrganizationPreview result = saved.apply(preview, merged);
+		assertPhysicalBank(physical(new int[]{995, 4151}), result);
+		assertTrue(BankTabPlan.fromPreview(result).getNumberedTabs().isEmpty());
+	}
+
 	@Test public void resetReleasesOnlyTheChosenTabsCapturedTargets()
 	{
 		BankOrganizationPreview automatic = automatic(item(995, "currency"), item(4151, "gear"), item(2347, "tools"));
