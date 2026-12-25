@@ -254,6 +254,15 @@ public final class BankGuideOverlay extends Overlay
 				"Nothing left to sort in this tab right now.\nOpen the All items tab to continue guidance.",
 				assessment.getProgress().getPercent());
 		}
+		TabRouteAdvisor.Progress progress = assessment.getProgress();
+		if (suggestNextMove && move != null && progress.getPhase() == Phase.SORTING
+			&& config.autoRearrange() && rearrangeMode.shouldSwitch(progress.getRemainingDragsEstimate(),
+				progress.getOtherModeDragsEstimate(), config.preferredRearrangeMode()))
+		{
+			String target = rearrangeMode == RearrangeMode.SWAP ? "Insert" : "Swap";
+			return blocked(graphics, gridBounds, "Switch to " + target + " mode to continue sorting.",
+				progress.getPercent());
+		}
 		boolean tabTargetMove = suggestNextMove
 			&& move != null && isTabTargetMove(move.getType());
 		Widget tabTarget = tabTargetMove

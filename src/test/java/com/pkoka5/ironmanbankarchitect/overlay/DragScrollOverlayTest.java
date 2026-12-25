@@ -344,6 +344,7 @@ public class DragScrollOverlayTest
 					switch (method.getName())
 					{
 						case "suggestNextMove": return true;
+						case "autoRearrange": return false;
 						case "hideSortedHighlights": return false;
 						case "tabOrder": return "";
 						default: throw new AssertionError("Unexpected config read " + method.getName());
