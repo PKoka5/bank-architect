@@ -448,7 +448,7 @@ public final class IronmanBankArchitectPlugin extends Plugin
 		return new BankLayoutOptions(true, !main && source.get("fillHerbloreRows", config.fillHerbloreRows()),
 			source.get("alchPile", main || config.alchPile()), tabOrders,
 			source.get("gearLayout", main ? GearLayout.GRID_STYLES : config.gearLayout()),
-			main ? PotionDoseOrder.BY_FAMILY : source.get("potionDoses", config.potionDoses()),
+			source.get("potionDoses", main ? PotionDoseOrder.BY_FAMILY : config.potionDoses()),
 			source.get("runeOrder", main ? RuneOrder.ELEMENTAL : config.runeOrder()),
 			source.get("teleportOrder", main ? TeleportOrder.ALPHABETICAL : config.teleportOrder()),
 			!main && source.get("gatherFrequentlyUsed", config.gatherFrequentlyUsed()))

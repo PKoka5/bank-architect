@@ -187,12 +187,16 @@ public final class BankOrganizationPreviewBuilder
 			// By family, a part dose counts as its potion: it classifies with
 			// the full potions rather than as Herblore's to-decant pile, so
 			// each potion runs 4 to 1 in one place.
-			boolean partDoseAsPotion = (main || options.potionDoses() == PotionDoseOrder.BY_FAMILY)
-				&& normalizedSubcategory(catalogItem).matches("(?:potion-)?dose-[123]");
+			boolean partDose = normalizedSubcategory(catalogItem).matches("(?:potion-)?dose-[123]");
+			boolean partDoseAsPotion = partDose && options.potionDoses() == PotionDoseOrder.BY_FAMILY;
 			if (partDoseAsPotion)
 			{
 				category = preset.getCategory("potions-food");
 				reason = "Potion doses grouped as a family.";
+			}
+			else if (main && partDose)
+			{
+				category = preset.getCategory("herblore");
 			}
 			String alchExplanation = null;
 			if (options.alchPile())
@@ -917,7 +921,7 @@ public final class BankOrganizationPreviewBuilder
 		{
 			String subcategory = item.getSubcategory() == null ? ""
 				: item.getSubcategory().trim().toLowerCase(java.util.Locale.ROOT);
-			if ((main || options.potionDoses() == PotionDoseOrder.BY_FAMILY)
+			if (options.potionDoses() == PotionDoseOrder.BY_FAMILY
 				&& subcategory.startsWith("potion-dose-") && !subcategory.equals("potion-dose-4"))
 			{
 				return "potions";
@@ -969,11 +973,11 @@ public final class BankOrganizationPreviewBuilder
 					List<BankPreviewItem> supplies = semanticLayout(
 						orderBlocks(SupplyItemSorter.sort(items,
 							com.pkoka5.ironmanbankarchitect.catalog.ResourceItemSortMetadataCatalog.INSTANCE,
-							main ? PotionDoseOrder.BY_FAMILY : options.potionDoses())),
+							options.potionDoses())),
 						PotionDoseSemanticRuleSet.forEntries(entries),
 						sequential(BankCategorySortMode.SUPPLIES));
 					return !sequential(BankCategorySortMode.SUPPLIES)
-						&& (main || options.potionDoses() == PotionDoseOrder.BY_FAMILY)
+						&& options.potionDoses() == PotionDoseOrder.BY_FAMILY
 						? SupplyItemSorter.finishCompleteRows(supplies) : supplies;
 				case TOOLS:
 					return toolLayout(items);

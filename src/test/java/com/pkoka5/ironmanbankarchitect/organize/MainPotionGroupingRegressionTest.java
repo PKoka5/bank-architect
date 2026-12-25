@@ -26,6 +26,24 @@ public class MainPotionGroupingRegressionTest
 	private static final int SUPPLIES = MAIN_PLAN.destinationOf("potions");
 
 	@Test
+	public void mainGrabAreaSeparatesFullPotionsFromPartDoses()
+	{
+		BankSnapshot bank = bank(2428, 121, 123, 125, 2434, 139, 141, 143, 385,
+			2452, 2454, 2456, 2458, 2446, 175, 177, 179, 9739, 9741, 9743, 9745,
+			2432, 133, 135, 137, 3008, 3010, 3012, 3014, 3040, 3042, 3044, 3046);
+		BankLayoutOptions grab = new BankLayoutOptions(true, false, true, Collections.emptyMap(),
+			GearLayout.GRID_STYLES, PotionDoseOrder.GRAB_AREA, RuneOrder.ELEMENTAL,
+			TeleportOrder.ALPHABETICAL, false);
+		BankOrganizationPreview preview = main(bank, CompositeItemCatalog.DEFAULT, grab);
+		List<Integer> items = supplies(preview);
+		assertTrue(items.subList(0, 8).containsAll(Arrays.asList(2428, 2434, 2452, 2446, 9739, 2432, 3008, 3040)));
+		assertEquals(Integer.valueOf(385), items.get(8));
+		assertPhysicalItemsPreserved(bank, preview);
+		List<Integer> families = supplies(main(bank));
+		assertEquals(Arrays.asList(2434, 139, 141, 143), families.subList(28, 32));
+	}
+
+	@Test
 	public void earlyLoneDoseCannotOffsetTwoCompleteFamilies()
 	{
 		BankSnapshot bank = bank(179, 2428, 121, 123, 125, 2434, 139, 141, 143);

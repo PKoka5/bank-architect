@@ -68,7 +68,7 @@ public class MainBankPresetTest
 	}
 
 	@Test
-	public void mainDoseOrderDoesNotDependOnTheIronmanDosePreferenceOrPackingMode()
+	public void mainHonorsItsDosePreferenceInBothPackingModes()
 	{
 		BankSnapshot bank = bank(2434, 141, 385, 143, 139, 2428, 125, 121, 123);
 		for (PotionDoseOrder dosePreference : PotionDoseOrder.values())
@@ -82,8 +82,15 @@ public class MainBankPresetTest
 					RuneOrder.ALPHABETICAL, TeleportOrder.ALPHABETICAL);
 				BankOrganizationPreview preview = main(bank, options, CategoryOverrideSource.NONE);
 
-				assertContiguousRun(ids(preview, 3), 2428, 121, 123, 125);
-				assertContiguousRun(ids(preview, 3), 2434, 139, 141, 143);
+				if (dosePreference == PotionDoseOrder.BY_FAMILY)
+				{
+					assertContiguousRun(ids(preview, 3), 2428, 121, 123, 125);
+					assertContiguousRun(ids(preview, 3), 2434, 139, 141, 143);
+				}
+				else
+				{
+					assertEquals(Arrays.asList(2428, 2434, 385), ids(preview, 3).subList(0, 3));
+				}
 				assertPermutationOfBank(bank, preview);
 			}
 		}
@@ -183,7 +190,7 @@ public class MainBankPresetTest
 
 	private static BankOrganizationPreview main(BankSnapshot bank)
 	{
-		return main(bank, BankLayoutOptions.DEFAULTS, CategoryOverrideSource.NONE);
+		return main(bank, BankLayoutOptions.defaultFor(BankPresets.MAIN), CategoryOverrideSource.NONE);
 	}
 
 	private static BankOrganizationPreview main(BankSnapshot bank, BankLayoutOptions options,

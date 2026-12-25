@@ -150,6 +150,19 @@ public class CustomPresetsTest
 		assertEquals(before, fixture.values);
 	}
 
+	@Test public void mainRemembersGrabAreaWithoutChangingTheBundledDefault() throws Exception
+	{
+		Fixture fixture = new Fixture(new LinkedHashMap<>());
+		fixture.model.selectPresetChoice("Main");
+		field(fixture.plugin, "guideController", new BankGuideController());
+		fixture.configChanged("potionDoses", "BY_FAMILY", "GRAB_AREA");
+		assertEquals(PotionDoseOrder.GRAB_AREA, fixture.model.options().potionDoses());
+		Fixture restarted = new Fixture(fixture.values);
+		assertEquals(PotionDoseOrder.GRAB_AREA, restarted.model.options().potionDoses());
+		restarted.model.selectPresetChoice("Main");
+		assertEquals(PotionDoseOrder.BY_FAMILY, restarted.model.options().potionDoses());
+	}
+
 	@Test public void runeliteOptionChangeOnMainForksAndUsesTheEventValue() throws Exception
 	{
 		Fixture fixture = new Fixture(new LinkedHashMap<>());
