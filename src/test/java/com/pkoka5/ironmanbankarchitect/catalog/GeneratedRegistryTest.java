@@ -40,7 +40,7 @@ public class GeneratedRegistryTest
 			getClass().getResourceAsStream(RegistryCompiler.RESOURCE_PATH),
 			CanonicalItemClassificationOverrides.INSTANCE);
 		Map<Integer, CatalogItem> actual = ResourceItemRegistry.loadItems(getClass().getResourceAsStream(COMPILED));
-		assertEquals(33766, expected.size());
+		assertEquals(33771, expected.size());
 		assertEquals(new ArrayList<>(expected.keySet()), new ArrayList<>(actual.keySet()));
 		assertEquals(expected.size(), ResourceItemRegistry.INSTANCE.size());
 		for (Map.Entry<Integer, CatalogItem> row : expected.entrySet())
