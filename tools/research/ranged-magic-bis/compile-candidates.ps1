@@ -57,6 +57,12 @@ foreach($style in @('ranged','magic')) {
         }
     }
 }
+# Ancient capes postdate the pinned Wiki snapshot.
+Add-Fact 'magic' 34625 3 2 0 1000 0 0 'imbued-cape' 'Imbued ancient max cape#Normal' 'https://oldschool.runescape.wiki/w/Imbued_ancient_max_cape'
+Add-Fact 'magic' 34629 3 0 0 0 0 0 'imbued-cape' 'Imbued ancient max cape#Broken' 'https://oldschool.runescape.wiki/w/Imbued_ancient_max_cape'
+Add-Fact 'magic' 34633 3 2 0 1000 0 0 'imbued-cape' 'Imbued ancient cape#Normal' 'https://oldschool.runescape.wiki/w/Imbued_ancient_cape'
+Add-Fact 'magic' 34635 3 0 0 0 0 0 'imbued-cape' 'Imbued ancient cape#Broken' 'https://oldschool.runescape.wiki/w/Imbued_ancient_cape'
+Add-Fact 'magic' 34637 3 2 0 1000 0 0 'imbued-cape' 'Imbued ancient cape#Locked' 'https://oldschool.runescape.wiki/w/Imbued_ancient_cape'
 # Released 20 October; canonical raid IDs already verified against the pinned release snapshot.
 Add-Fact 'ranged' 34681 8 2 65 950 3 2 'ascension-crossbows' 'Ascension crossbows' 'https://oldschool.runescape.wiki/w/Ascension_crossbows'
 Add-Fact 'ranged' 34401 4 2 0 700 0 0 'fangs' 'Necklace of Fangs' 'https://oldschool.runescape.wiki/w/Necklace_of_Fangs'
