@@ -16,21 +16,21 @@ public class ReleaseNoticePanelTest
 	@Test public void newReleaseAppearsAfterPreviousReleaseWasDismissedAndStaysDismissedAfterRestart() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() -> {
-			assertEquals("1.0.0", ReleaseNoticePanel.RELEASE_ID);
-			AtomicReference<String> seen = new AtomicReference<>("0.9.9");
+			assertEquals("1.0.1", ReleaseNoticePanel.RELEASE_ID);
+			AtomicReference<String> seen = new AtomicReference<>("1.0.0");
 			JPanel normal = new JPanel();
 			ReleaseNoticePanel panel = new ReleaseNoticePanel(normal, seen::get, seen::set);
 			panel.opened();
 			assertFalse(normal.isVisible());
-			assertEquals("0.9.9", seen.get());
+			assertEquals("1.0.0", seen.get());
 			panel.opened();
 			assertFalse(normal.isVisible());
-			assertEquals("0.9.9", seen.get());
+			assertEquals("1.0.0", seen.get());
 			JButton dismiss = button(panel);
 			assertNotNull(dismiss);
 			dismiss.doClick();
 			assertTrue(normal.isVisible());
-			assertEquals("1.0.0", seen.get());
+			assertEquals("1.0.1", seen.get());
 			panel.opened();
 			assertTrue(normal.isVisible());
 			JPanel restarted = new JPanel();
@@ -55,9 +55,9 @@ public class ReleaseNoticePanelTest
 				layout(panel);
 				JLabel notes = notes(panel);
 				assertNotNull(notes);
-				assertTrue(notes.getText().contains("Bank Architect 1.0.0"));
+				assertTrue(notes.getText().contains("Bank Architect 1.0.1"));
 				String text = notes.getText().toLowerCase(java.util.Locale.ROOT);
-				for (String feature : new String[] {"mouse-wheel", "tab numbers", "ammunition", "kept item order", "forget kept blueprint", "diary", "visages", "placeholder", "personal", "manual"})
+				for (String feature : new String[] {"reset tab order", "off-hand", "recovery", "potion", "ancient capes", "elemental amulets", "dramen staff", "slayer bracelets", "manual", "import blueprint", "swap", "insert"})
 					assertTrue("Missing layout release note: " + feature, text.contains(feature));
 				JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, notes);
 				assertNotNull(scroll);

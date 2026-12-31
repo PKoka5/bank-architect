@@ -62,6 +62,14 @@ Necklace of Fangs 34401 was absent from the bundled registry; the existing
 supplemental StaticItemCatalog now supplies its exact neck/gear identity.
 The compiler records that explicit exception rather than inventing a cached page.
 
+The [elemental amulets](https://oldschool.runescape.wiki/w/Elemental_amulet)
+34407/34413/34419/34425/34428 and their four gems (2 September 2026) are supplied
+the same way. Their stats equal Amulet of magic, so the gear stage breaks that tie:
+Elemental amulet, then the single-element amulets, then Amulet of magic. The +2 max
+hit on elemental spells is not added to raw stats, so glory, fury and occult still
+rank above them. The `magic-gear` usage tag keeps spare copies out of Flexible Alch,
+because full-stat comparisons cannot see that effect.
+
 Canonical charge-state identity takes precedence over a search result showing
 one infobox tab beside another version's description: Eye of Ayak 31113 is the
 charged ID, 31115 uncharged; Shadow 27275 charged, 27277 uncharged. Crystal bow

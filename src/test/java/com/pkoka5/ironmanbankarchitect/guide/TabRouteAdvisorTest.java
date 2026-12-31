@@ -172,6 +172,24 @@ public class TabRouteAdvisorTest
 	}
 
 	@Test
+	public void skipsRecoveryDragsWhenTheNumberedTabsMustBeCollapsed()
+	{
+		BankTabPlan plan = plan(items(8, 9), items(1, 2), items(3, 4));
+		for (RearrangeMode mode : RearrangeMode.values())
+		{
+			// Returning 9 to Main cannot make a tab for 3 and 4 appear.
+			assertMove(TabRouteAdvisor.assess(new int[]{9, 3, 4, 8, 1, 2}, plan, counts(3), 0, mode),
+				MoveType.COLLAPSE_TAB, -1, -1, -1, 1, 2);
+			// The second tab has no possible anchor outside Main.
+			assertMove(TabRouteAdvisor.assess(new int[]{1, 2, 8, 9, 3, 4}, plan, counts(2, 2), 0, mode),
+				MoveType.COLLAPSE_TAB, -1, -1, -1, 2, 3);
+			// Preserve a useful recovery when an item can seed that tab.
+			assertMove(TabRouteAdvisor.assess(new int[]{1, 3, 8, 9, 2, 4}, plan, counts(2, 2), 0, mode),
+				MoveType.TRANSFER_TO_TAB, 3, 1, -1, 2, 3);
+		}
+	}
+
+	@Test
 	public void foreignItemIsRecoveredToItsCorrectExistingTabWithoutCollapse()
 	{
 		Assessment result = TabRouteAdvisor.assess(new int[]{1, 3, 4, 9, 2},
@@ -550,6 +568,50 @@ public class TabRouteAdvisorTest
 		assertEquals(2, recovery.getMove().get().getTargetTab());
 	}
 
+	@Test public void recoveryKeepsItsTotalAcrossHighlightChangesAndAllowsFreeMoves()
+	{
+		BankTabPlan plan = plan(items(9), items(1), items(2, 3, 4));
+		for (boolean enabled : new boolean[]{true, false})
+		{
+			Session session = new Session();
+			session.assess(new int[]{1,2,3,4,9}, plan, counts(3,1), 1, 0, RearrangeMode.SWAP, enabled);
+			// Move 3 instead of the advised 2. Highlights off must accept it immediately.
+			int[] bank = {1,2,4,3,9};
+			Assessment free = session.assess(bank, plan, counts(2,2), 2, 0, RearrangeMode.SWAP, false);
+			assertEquals(Status.READY, free.getStatus());
+			assertEquals(1, free.getProgress().getCompleted());
+			assertEquals(2, free.getProgress().getTotal());
+			assertEquals(50, session.assess(bank, plan, counts(2,2), 3, 0, RearrangeMode.SWAP, true)
+				.getProgress().getPercent());
+		}
+	}
+
+	@Test
+	public void recoveryTracksCompletedItemsUntilThePhaseEnds()
+	{
+		BankTabPlan plan = plan(items(9), items(1), items(2, 3, 4));
+		Session session = new Session();
+		int[] before = {1, 2, 3, 4, 9};
+		int[] after = {1, 3, 4, 2, 9};
+		Assessment start = session.assess(before, plan, counts(3, 1));
+		assertEquals(Phase.RECOVERING, start.getProgress().getPhase());
+		assertEquals(2, start.getProgress().getTotal());
+		assertEquals(0, start.getProgress().getCompleted());
+
+		Assessment next = session.assess(after, plan, counts(2, 2));
+		assertEquals(Status.READY, next.getStatus());
+		assertEquals(1, next.getProgress().getCompleted());
+		assertEquals(2, next.getProgress().getTotal());
+		assertEquals(50, session.assess(after, plan, counts(2, 2)).getProgress().getPercent());
+		assertEquals(Phase.SORTING, session.assess(new int[]{1, 4, 2, 3, 9},
+			plan, counts(1, 3)).getProgress().getPhase());
+
+		session.reset();
+		Assessment fresh = session.assess(after, plan, counts(2, 2));
+		assertEquals(1, fresh.getProgress().getTotal());
+		assertEquals(0, fresh.getProgress().getCompleted());
+	}
+
 	@Test
 	public void sessionAcknowledgesNumberedAndMainRecoveryTransitions()
 	{
@@ -671,6 +733,37 @@ public class TabRouteAdvisorTest
 			session.assess(new int[]{9}, plan, counts()).getStatus());
 		assertEquals(Status.MANUAL_RECOVERY_REQUIRED,
 			session.assess(new int[]{9}, plan, counts()).getStatus());
+	}
+
+	@Test
+	public void creatingATabMustPreserveEveryCopyInEarlierTabs()
+	{
+		BankTabPlan plan = plan(items(9), items(1, 1, 2), items(3, 4));
+		Session session = new Session();
+		Assessment first = session.assess(new int[]{1, 1, 2, 9, 3, 4}, plan, counts(3), 100);
+		assertMove(first, MoveType.DRAG_TO_NEW_TAB, 3, 4, -1, 2, 3);
+
+		// The anchor and global counts are correct, but a second item also crossed tabs.
+		int[] changed = {1, 2, 9, 3, 1, 4};
+		assertEquals(Status.WAITING_FOR_BANK, session.assess(changed, plan, counts(3, 1), 101).getStatus());
+		assertEquals(Status.MANUAL_RECOVERY_REQUIRED, session.assess(changed, plan, counts(3, 1), 102).getStatus());
+
+		Assessment settled = session.assess(new int[]{1, 1, 2, 3, 9, 4}, plan, counts(3, 1), 103);
+		assertMove(settled, MoveType.DISTRIBUTE_TO_TAB, 4, 5, -1, 2, 3);
+	}
+
+	@Test
+	public void creatingATabWaitsForTheCorrectAnchorWhenCountsArriveFirst()
+	{
+		BankTabPlan plan = plan(items(9), items(1, 1), items(3));
+		Session session = new Session();
+		int[] before = {1, 1, 9, 3};
+		session.assess(before, plan, counts(2), 100);
+		Assessment partial = session.assess(before, plan, counts(2, 1), 101);
+		assertEquals(Status.WAITING_FOR_BANK, partial.getStatus());
+		assertFalse(partial.getMove().isPresent());
+		assertEquals(Status.COMPLETE,
+			session.assess(new int[]{1, 1, 3, 9}, plan, counts(2, 1), 101).getStatus());
 	}
 
 	@Test

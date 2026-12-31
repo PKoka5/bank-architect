@@ -29,7 +29,7 @@ import static org.junit.Assert.*;
 public class HeaderActionsPanelTest
 {
 	private static final String[] VERSIONS = {
-		"1.0.0", "0.9.9", "0.9.8", "0.9.7", "0.9.6", "0.9.5", "0.9.4", "0.9.3", "0.9.2", "0.9.1", "0.9.0",
+		"1.0.1", "1.0.0", "0.9.9", "0.9.8", "0.9.7", "0.9.6", "0.9.5", "0.9.4", "0.9.3", "0.9.2", "0.9.1", "0.9.0",
 		"0.8.1", "0.8.0", "0.7.1", "0.7.0", "0.6.0"
 	};
 
@@ -103,7 +103,7 @@ public class HeaderActionsPanelTest
 				assertEquals(VERSIONS.length, chooser.getItemCount());
 				assertTrue(chooser.getSelectedItem().toString().contains(ReleaseNoticePanel.RELEASE_ID));
 				String latestNotes = visibleLabelText(fixture.panel);
-				for (String feature : new String[] {"Mouse-wheel", "Ammunition", "kept item order", "Forget kept blueprint", "diary", "visages", "manual"})
+				for (String feature : new String[] {"Reset tab order", "off-hand", "Recovery", "potion", "elemental amulets", "manual", "Import Blueprint", "Swap", "Insert"})
 					assertTrue("Missing latest-release feature: " + feature, latestNotes.contains(feature));
 				for (int index = 0; index < VERSIONS.length; index++)
 				{
@@ -113,6 +113,9 @@ public class HeaderActionsPanelTest
 					assertTrue("Selected release has no visible notes: " + VERSIONS[index],
 						releaseNotes.contains(VERSIONS[index]));
 					if (index > 0) assertNotEquals(latestNotes, releaseNotes);
+					if (index == 1)
+						for (String feature : new String[] {"Mouse-wheel", "Ammunition", "kept item order", "Forget kept blueprint", "diary", "visages", "manual"})
+							assertTrue(releaseNotes.contains(feature));
 					assertEquals(0, fixture.acknowledgements.get());
 					assertEquals(0, fixture.analyses.get());
 				}

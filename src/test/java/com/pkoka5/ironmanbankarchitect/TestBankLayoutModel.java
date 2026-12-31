@@ -38,7 +38,7 @@ abstract class TestBankLayoutModel implements BankLayoutModel
 		completed.accept(false);
 	}
 
-	@Override public void saveItemOrder(int tab, List<Integer> itemIds, BankOrganizationPreview expected,
+	@Override public void saveItemOrder(int tab, List<Integer> itemIds, boolean releaseMoved, BankOrganizationPreview expected,
 		String expectedContext, Consumer<Boolean> completed)
 	{
 		completed.accept(false);
@@ -51,7 +51,7 @@ abstract class TestBankLayoutModel implements BankLayoutModel
 		if (transfers.isEmpty() && orders.size() == 1)
 		{
 			Map.Entry<Integer, List<Integer>> entry = orders.entrySet().iterator().next();
-			saveItemOrder(entry.getKey(), entry.getValue(), expected, expectedContext, completed);
+			saveItemOrder(entry.getKey(), entry.getValue(), false, expected, expectedContext, completed);
 		}
 		else completed.accept(false);
 	}
@@ -59,7 +59,7 @@ abstract class TestBankLayoutModel implements BankLayoutModel
 	@Override public List<String> profileNames() { return Collections.singletonList(defaultProfileName()); }
 	@Override public String matchingProfile() { return defaultProfileName(); }
 	@Override public void selectProfile(String name) { }
-	@Override public void saveProfile(String name, BankLayoutPlan plan) { }
+	@Override public void saveProfile(String name, BankLayoutPlan plan, BlueprintItemOrders orders) { }
 	@Override public void deleteProfile(String name) { }
 	@Override public BankLayoutOptions options() { return BankLayoutOptions.defaultFor(preset()); }
 	@Override public void saveOptions(BankLayoutOptions options) { }

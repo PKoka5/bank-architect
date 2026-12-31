@@ -17,7 +17,8 @@ interface BankLayoutModel
 	List<String> profileNames();
 	String matchingProfile();
 	void selectProfile(String name);
-	void saveProfile(String name, BankLayoutPlan plan);
+	default void saveProfile(String name, BankLayoutPlan plan) { saveProfile(name, plan, options().itemOrders()); }
+	void saveProfile(String name, BankLayoutPlan plan, BlueprintItemOrders orders);
 	void deleteProfile(String name);
 	BankLayoutOptions options();
 	default String rememberedBlueprint() { return ""; }
@@ -42,7 +43,8 @@ interface BankLayoutModel
 	void saveBlockOrder(String tagKey, List<String> blockKeys);
 	void captureCurrentBank(String name, BankOrganizationPreview expected,
 		String expectedContext, Consumer<Boolean> completed);
-	void saveItemOrder(int tab, List<Integer> itemIds, BankOrganizationPreview expected,
+	/** An empty order restores automatic ordering; releasing also drops items moved into the tab. */
+	void saveItemOrder(int tab, List<Integer> itemIds, boolean releaseMoved, BankOrganizationPreview expected,
 		String expectedContext, Consumer<Boolean> completed);
 	void saveBlueprintEdit(Map<Integer, List<Integer>> orders,
 		Map<String, BlueprintItemOrders.Destination> transfers, BankOrganizationPreview expected,

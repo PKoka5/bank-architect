@@ -404,14 +404,14 @@ public class BlueprintEditorPanelTest
 			JLabel source = (JLabel) find(panel, "995");
 			java.awt.Rectangle targetHeader = tabs.getBoundsAt(1);
 			dragTo(source, SwingUtilities.convertPoint(tabs, new Point(targetHeader.x + 5, targetHeader.y + 5), source));
-			assertEquals(1, tabs.getSelectedIndex());
+			assertEquals("Moving an item keeps the source tab open", 0, tabs.getSelectedIndex());
 			assertEquals(Arrays.asList(13204, -1), ids(capture.items(0)));
 			assertEquals(Arrays.asList(4151, -1, 995), ids(capture.items(1)));
 			BankOrganizationPreview transferred = capture.snapshot;
 			assertThrows(UnsupportedOperationException.class, () -> transferred.getCategories().clear());
 			assertThrows(UnsupportedOperationException.class, () -> transferred.getCategories().get(1).getItems().clear());
 			panel.publishBankPreview();
-			assertEquals(1, tabs.getSelectedIndex());
+			tabs.setSelectedIndex(1);
 			clickCell((JLabel) find((Container) tabs.getSelectedComponent(), "4151"));
 			clickCell((JLabel) find((Container) tabs.getSelectedComponent(), "995"));
 			assertEquals(Arrays.asList(995, -1, 4151), ids(capture.items(1)));
@@ -672,6 +672,44 @@ public class BlueprintEditorPanelTest
 		});
 	}
 
+	@Test public void resetOrderOnlyKeepsMovedItemsWhileReleaseDropsThem() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() -> {
+			Model model = new Model();
+			BlueprintEditorPanel panel = panel(model);
+			BankOrganizationPreview expected = preview();
+			panel.setPreview(expected);
+			panel.resetTab(0, false, expected, model.context);
+			assertEquals(1, model.saves);
+			assertTrue(model.ids.isEmpty());
+			assertFalse(model.released);
+			panel.resetTab(0, true, expected, model.context);
+			assertEquals(2, model.saves);
+			assertTrue(model.released);
+			panel.resetTab(5, true, expected, model.context);
+			assertEquals("Unknown tabs are ignored", 2, model.saves);
+		});
+	}
+
+	@Test public void clickingOutsideEditModeExplainsHowToMoveItemsAndMovesKeepTheSourceTab() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() -> {
+			Model model = new Model();
+			BlueprintEditorPanel panel = assignmentPanel(model);
+			layout(panel);
+			assertTrue(status(panel).getText().endsWith("Edit this tab to move items."));
+			Container grid = find(panel, "995").getParent();
+			grid.dispatchEvent(new MouseEvent(grid, MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false, MouseEvent.BUTTON1));
+			assertTrue(status(panel).getText().startsWith("Select Edit this tab first"));
+			button(panel, "Edit this tab").doClick();
+			click(panel, "13204");
+			panel.assignSelectedCategory("gear");
+			assertEquals(0, ((javax.swing.JTabbedPane) panel.getComponent(0)).getSelectedIndex());
+			assertTrue(status(panel).getText().startsWith("Moved to the end of TAB "));
+			assertNull(find((Container) ((javax.swing.JTabbedPane) panel.getComponent(0)).getSelectedComponent(), "13204"));
+		});
+	}
+
 	@Test public void draggingToTabHeaderSavesBothTabOrdersAndDestination() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() -> {
@@ -687,13 +725,29 @@ public class BlueprintEditorPanelTest
 			java.awt.Rectangle bounds = tabs.getBoundsAt(1);
 			Point point = SwingUtilities.convertPoint(tabs, new Point(bounds.x + 5, bounds.y + 5), source);
 			dragTo(source, point);
-			assertEquals(1, tabs.getSelectedIndex());
+			assertEquals(0, tabs.getSelectedIndex());
 			assertEquals(0, model.saves);
 			panel.saveDraft();
 			assertEquals(Arrays.asList(4151, 995), model.orders.get(1));
 			assertTrue(model.orders.get(0).isEmpty());
 			assertEquals("gear", model.routes.get("995#0").tag);
 		});
+	}
+
+	@Test public void editingAndRecapturingASwappedToolRetainItsOriginalCategory()
+	{
+		BlueprintItemOrders saved = BlueprintItemOrders.parse("v2|0:25644|r:25644#0:0:tools:gear");
+		BankOrganizationPreview live = new BankOrganizationPreview(BankPresets.IRONMAN, Arrays.asList(
+			new BankCategoryPreview(BankPresets.IRONMAN.getCategories().get(0),
+				Arrays.asList(item(29775).withLayoutTag("gear"))),
+			new BankCategoryPreview(BankPresets.IRONMAN.getCategories().get(1), java.util.Collections.emptyList())));
+		BlueprintDraft draft = new BlueprintDraft(live, saved, 0);
+		draft.moveAcross(0, 0, 1, 0, "frequently-used");
+		assertEquals("tools", draft.transfers().get("29775#0").originalTag);
+		BlueprintItemOrders recaptured = BlueprintItemOrders.capture(
+			java.util.Collections.singletonMap(0, Arrays.asList(29775)), live, saved);
+		assertEquals("tools", recaptured.destinations().get("29775#0").originalTag);
+		assertEquals("gear", recaptured.destinations().get("29775#0").tag);
 	}
 
 	@Test public void crossTabDraftUndoRestoresBothTabsAndRoutes()
@@ -852,6 +906,19 @@ public class BlueprintEditorPanelTest
 		return null;
 	}
 	private static JButton button(Container panel, String text) { return (JButton) find(panel, text); }
+	private static javax.swing.JTextArea status(Container container)
+	{
+		for (Component component : container.getComponents())
+		{
+			if (component instanceof javax.swing.JTextArea) return (javax.swing.JTextArea) component;
+			if (component instanceof Container)
+			{
+				javax.swing.JTextArea result = status((Container) component);
+				if (result != null) return result;
+			}
+		}
+		return null;
+	}
 	private static void drag(BlueprintEditorPanel panel, String from, String before)
 	{
 		JLabel source = (JLabel) find(panel, from);
@@ -926,10 +993,12 @@ public class BlueprintEditorPanelTest
 		public BankLayoutPlan plan() { return BankLayoutPlan.defaultFor(preset()).withTagAt("ammunition", 9); }
 		public void save(BankLayoutPlan plan) {}
 		public String editingContext() { return context; }
-		public void saveItemOrder(int tab, List<Integer> ids, BankOrganizationPreview expected,
+		boolean released;
+		public void saveItemOrder(int tab, List<Integer> ids, boolean releaseMoved, BankOrganizationPreview expected,
 			String context, Consumer<Boolean> completed)
 		{
 			this.ids = ids;
+			released = releaseMoved;
 			saves++;
 			if (deferSave) pending = completed; else completed.accept(true);
 		}

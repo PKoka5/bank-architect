@@ -8,16 +8,14 @@ import net.runelite.api.gameval.ItemID;
 
 public final class PresetCategoryMapper
 {
-	private static final Set<Integer> IRONMAN_RESOURCE_IDS = ids(7936, 24704, 32083, 32085);
-	private static final Set<Integer> IRONMAN_RUNECRAFTING_TOOL_IDS = ids(
-		5509, 5510, 5511, 5512, 5513, 5514, 5515, 26784, 26786, 5521);
-	private static final Set<Integer> IRONMAN_UTILITY_CONTAINER_IDS = ids(19634);
-	private static final Set<Integer> IRONMAN_REVIEWED_TOOL_IDS = ids(13392, 25781);
-	private static final Set<Integer> IRONMAN_REVIEWED_LOOT_IDS = ids(
+	private static final Set<Integer> IRONMAN_RESOURCE_IDS = Set.of(7936, 24704, 32083, 32085);
+	private static final Set<Integer> IRONMAN_TOOL_IDS = Set.of(
+		5509, 5510, 5511, 5512, 5513, 5514, 5515, 26784, 26786, 5521, 19634, 13392, 25781);
+	private static final Set<Integer> IRONMAN_REVIEWED_LOOT_IDS = Set.of(
 		ItemID.TOME_OF_FIRE_UNCHARGED,
 		ItemID.TOME_OF_WATER_UNCHARGED,
 		ItemID.TOME_OF_EARTH_UNCHARGED);
-	private static final Set<Integer> IRONMAN_REVIEWED_CLEANUP_IDS = ids(762, 1588);
+	private static final Set<Integer> IRONMAN_REVIEWED_CLEANUP_IDS = Set.of(762, 1588);
 
 	private PresetCategoryMapper()
 	{
@@ -35,53 +33,24 @@ public final class PresetCategoryMapper
 	 */
 	public static BankCategory map(BankPreset preset, CatalogItem item, boolean gatherFrequentlyUsed)
 	{
-		return preset.getCategory(categoryKey(preset.getType(), item, gatherFrequentlyUsed));
-	}
-
-	private static String categoryKey(BankPresetType type, CatalogItem item, boolean gather)
-	{
-		switch (type)
-		{
-			case IRONMAN: return mapIronman(item, gather);
-			case MAIN: return mapMain(item);
-			default: throw new IllegalArgumentException("Unsupported preset type: " + type);
-		}
+		return preset.getCategory(preset.getType() == BankPresetType.MAIN
+			? mapMain(item) : mapIronman(item, gatherFrequentlyUsed));
 	}
 
 	private static String mapIronman(CatalogItem item,
 		boolean gatherFrequentlyUsed)
 	{
-		ItemCategory category = item.getCategory();
-		if (item.getItemId() == ItemID.DRAGONFIRE_VISAGE || item.getItemId() == ItemID.WYVERN_VISAGE
-			|| item.getItemId() == ItemID.SKELETAL_VISAGE) return "combat-gear";
-		if (IRONMAN_RESOURCE_IDS.contains(item.getItemId()))
-		{
-			return "resources";
-		}
-		if (IRONMAN_RUNECRAFTING_TOOL_IDS.contains(item.getItemId())
-			|| IRONMAN_UTILITY_CONTAINER_IDS.contains(item.getItemId())
-			|| IRONMAN_REVIEWED_TOOL_IDS.contains(item.getItemId()))
-		{
-			return "skilling-tools";
-		}
-		if (IRONMAN_REVIEWED_LOOT_IDS.contains(item.getItemId()))
-		{
-			return "slayer-boss-loot";
-		}
-		if (IRONMAN_REVIEWED_CLEANUP_IDS.contains(item.getItemId()))
-		{
-			return "storage-cleanup";
-		}
+		int id = item.getItemId();
+		if (id == ItemID.DRAGONFIRE_VISAGE || id == ItemID.WYVERN_VISAGE
+			|| id == ItemID.SKELETAL_VISAGE) return "combat-gear";
+		if (IRONMAN_RESOURCE_IDS.contains(id)) return "resources";
+		if (IRONMAN_TOOL_IDS.contains(id)) return "skilling-tools";
+		if (IRONMAN_REVIEWED_LOOT_IDS.contains(id)) return "slayer-boss-loot";
+		if (IRONMAN_REVIEWED_CLEANUP_IDS.contains(id)) return "storage-cleanup";
 		// Frog token redeems cosmetic clothing; spendable activity currencies use Currency.
-		if (item.getItemId() == 6183)
-		{
-			return "clues-cosmetics";
-		}
-		if (gatherFrequentlyUsed && IronmanMainTabPolicy.belongsOnMain(item))
-		{
-			return "currency-utilities";
-		}
-		String setDomain = ItemSetCatalog.domainOf(item.getItemId()).orElse("");
+		if (id == 6183) return "clues-cosmetics";
+		if (gatherFrequentlyUsed && IronmanMainTabPolicy.belongsOnMain(item)) return "currency-utilities";
+		String setDomain = ItemSetCatalog.domainOf(id).orElse("");
 		if ("gear".equals(setDomain))
 		{
 			return "combat-gear";
@@ -94,7 +63,7 @@ public final class PresetCategoryMapper
 		{
 			return "clues-cosmetics";
 		}
-		if (isRunecraftingFocus(item))
+		if ("runecrafting-focus".equals(item.getSubcategory()))
 		{
 			return "skilling-tools";
 		}
@@ -102,7 +71,7 @@ public final class PresetCategoryMapper
 		{
 			return "herblore";
 		}
-		switch (category)
+		switch (item.getCategory())
 		{
 			case CURRENCY:
 			case RUNE:
@@ -120,21 +89,11 @@ public final class PresetCategoryMapper
 		}
 	}
 
-	private static boolean isRunecraftingFocus(CatalogItem item)
-	{
-		return "runecrafting-focus".equals(item.getSubcategory());
-	}
-
-	private static Set<Integer> ids(Integer... itemIds)
-	{
-		return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(itemIds)));
-	}
-
 	private static boolean isPartialPotionDose(CatalogItem item)
 	{
 		return ResourceItemSortMetadataCatalog.INSTANCE.findById(item.getItemId())
 			.filter(metadata -> metadata.getVariantKind()
-				== com.pkoka5.ironmanbankarchitect.catalog.ItemSortMetadata.VariantKind.DOSE)
+				== ItemSortMetadata.VariantKind.DOSE)
 			.map(metadata -> metadata.getVariantValue() >= 1 && metadata.getVariantValue() <= 3)
 			.orElseGet(() -> item.getCategory() == ItemCategory.POTION
 				&& (item.getSubcategory().matches("(?:potion-)?dose-[123]")));
@@ -142,10 +101,10 @@ public final class PresetCategoryMapper
 
 	private static String mapMain(CatalogItem item)
 	{
-		if (isMainDiaryReward(item)) return "currency-utilities";
-		if (item.getItemId() == 27641 || item.getItemId() == 22324 || item.getItemId() == 25734
-			|| IRONMAN_REVIEWED_LOOT_IDS.contains(item.getItemId())) return "combat-gear";
-		if (item.getItemId() == 9084) return "currency-utilities";
+		int id = item.getItemId();
+		if (isMainDiaryReward(item) || id == 9084) return "currency-utilities";
+		if (id == 27641 || id == 22324 || id == 25734
+			|| IRONMAN_REVIEWED_LOOT_IDS.contains(id)) return "combat-gear";
 		if (isPartialPotionDose(item)) return "potions-food";
 		return mapIronman(item, false);
 	}

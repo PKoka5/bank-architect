@@ -96,10 +96,10 @@ public class TeleportItemSorterTest
 		));
 
 		assertEquals(Arrays.asList(
-			"Ectophial", "Xeric's talisman",
+			"Dramen staff", "Ectophial", "Xeric's talisman",
 			"Ring of dueling(8)", "Ring of dueling(2)",
 			"Master scroll book", "Teleport to house", "Nardah teleport",
-			"Lizardman fang", "Dramen staff"), names(sorted));
+			"Lizardman fang"), names(sorted));
 	}
 
 	@Test

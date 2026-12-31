@@ -1,4 +1,7 @@
 # schema=1
+# Charged Slayer effects cannot be replaced by higher glove stats.
+21177	slayer-task
+21183	slayer-task
 # Exact ordinary visage IDs; upgrade function protects Flexible Alch, not price.
 11286	equipment-upgrade
 21637	equipment-upgrade

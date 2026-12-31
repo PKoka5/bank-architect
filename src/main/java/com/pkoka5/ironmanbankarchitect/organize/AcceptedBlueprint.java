@@ -8,7 +8,7 @@ import com.pkoka5.ironmanbankarchitect.catalog.CatalogUnavailableException;
 public final class AcceptedBlueprint
 {
 	// Advance when classification or layout rules change. Older accepted targets remain usable.
-	public static final String RULES = "12";
+	public static final String RULES = "13";
 	private AcceptedBlueprint() { }
 
 	public static String capture(BankOrganizationPreview preview, String context)

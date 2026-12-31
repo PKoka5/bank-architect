@@ -69,14 +69,38 @@ public final class BankLayoutOptions
 		this.teleportOrder = Objects.requireNonNull(teleportOrder, "teleportOrder");
 	}
 
+	/** Sidebar choices retain profile-specific settings and the shared utility order. */
+	public BankLayoutOptions withOrder(BankCategorySortMode mode, TabOrder order)
+	{
+		Map<BankCategorySortMode, TabOrder> orders = new EnumMap<>(BankCategorySortMode.class);
+		orders.putAll(tabOrders);
+		orders.put(mode, Objects.requireNonNull(order));
+		if (mode == BankCategorySortMode.MAIN)
+		{
+			orders.put(BankCategorySortMode.TELEPORTS, order);
+			orders.put(BankCategorySortMode.CURRENCY, order);
+		}
+		return copy(alchPile, gearLayout, orders);
+	}
+
+	private BankLayoutOptions copy(boolean alch, GearLayout gear, Map<BankCategorySortMode, TabOrder> orders)
+	{
+		BankLayoutOptions copy = new BankLayoutOptions(fillGearRows, fillHerbloreRows, alch,
+			orders, gear, potionDoses, runeOrder, teleportOrder, gatherFrequentlyUsed);
+		copy.blockArrangements = blockArrangements;
+		copy.itemOrders = itemOrders;
+		copy.alchMode = alchMode;
+		return copy;
+	}
+
+	public BankLayoutOptions withAlchPile(boolean enabled) { return copy(enabled, gearLayout, tabOrders); }
+	public BankLayoutOptions withGearLayout(GearLayout gear) { return copy(alchPile, gear, tabOrders); }
+
 	/** The same options with the player's saved block orders attached. */
 	public BankLayoutOptions withBlockArrangements(BlockArrangements arrangements)
 	{
-		BankLayoutOptions copy = new BankLayoutOptions(fillGearRows, fillHerbloreRows, alchPile,
-			tabOrders, gearLayout, potionDoses, runeOrder, teleportOrder, gatherFrequentlyUsed);
+		BankLayoutOptions copy = copy(alchPile, gearLayout, tabOrders);
 		copy.blockArrangements = Objects.requireNonNull(arrangements, "arrangements");
-		copy.itemOrders = itemOrders;
-		copy.alchMode = alchMode;
 		return copy;
 	}
 
@@ -84,14 +108,14 @@ public final class BankLayoutOptions
 
 	public BankLayoutOptions withAlchMode(AlchMode mode)
 	{
-		BankLayoutOptions copy = withBlockArrangements(blockArrangements);
+		BankLayoutOptions copy = copy(alchPile, gearLayout, tabOrders);
 		copy.alchMode = Objects.requireNonNull(mode, "mode");
 		return copy;
 	}
 
 	public BankLayoutOptions withItemOrders(BlueprintItemOrders orders)
 	{
-		BankLayoutOptions copy = withBlockArrangements(blockArrangements);
+		BankLayoutOptions copy = copy(alchPile, gearLayout, tabOrders);
 		copy.itemOrders = Objects.requireNonNull(orders, "orders");
 		return copy;
 	}

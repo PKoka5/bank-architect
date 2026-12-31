@@ -14,6 +14,7 @@ import java.util.function.*;
 import javax.swing.*;
 import javax.swing.Timer;
 import net.runelite.client.ui.*;
+import static net.runelite.client.ui.FontManager.getRunescapeSmallFont;
 import net.runelite.client.ui.components.ProgressBar;
 import net.runelite.client.util.ImageUtil;
 
@@ -137,7 +138,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		this.guideController = guideController;
 		this.itemIconRenderer = itemIconRenderer;
 		this.bankLayoutModel = bankLayoutModel;
-		this.layoutPlan = bankLayoutModel.plan().completedFor(bankLayoutModel.preset());
+		this.layoutPlan = currentLayout();
 
 		setLayout(new BorderLayout(0, 8));
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -168,14 +169,14 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		});
 
 		tabOrderButton = new JButton("Tab Layout");
-		tabOrderButton.setFont(FontManager.getRunescapeSmallFont());
+		tabOrderButton.setFont(getRunescapeSmallFont());
 		tabOrderButton.setToolTipText("Choose which categories go on which tab");
 		tabOrderButton.setFocusPainted(false);
 		tabOrderButton.addActionListener(event -> toggleLayoutEditor());
 
 		layoutRows = verticalPanel();
 		resetLayoutButton = new JButton("Reset to default");
-		resetLayoutButton.setFont(FontManager.getRunescapeSmallFont());
+		resetLayoutButton.setFont(getRunescapeSmallFont());
 		resetLayoutButton.setFocusPainted(false);
 		resetLayoutButton.addActionListener(event ->
 			applyLayoutPlan(BankLayoutPlan.defaultFor(bankLayoutModel.preset())));
@@ -191,7 +192,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		saveProfileButton = layoutActionButton("Save as", "Save this layout under a name",
 			event -> saveLayoutAs());
 		importButton = layoutActionButton("Import", "Paste a layout shared with you",
-			event -> importLayout());
+			event -> importLayout(this));
 		exportButton = layoutActionButton("Export", "Copy this layout to the clipboard to share",
 			event -> exportLayout());
 		deleteProfileButton = layoutActionButton("Delete", "Forget the selected saved layout",
@@ -218,7 +219,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		layoutEditor.add(Box.createVerticalStrut(6));
 		layoutEditor.add(alchPileBox);
 		alchModeChooser.setAlignmentX(LEFT_ALIGNMENT);
-		alchModeChooser.setFont(FontManager.getRunescapeSmallFont());
+		alchModeChooser.setFont(getRunescapeSmallFont());
 		alchModeChooser.setFocusable(false);
 		alchModeChooser.getAccessibleContext().setAccessibleName("Alch sorting");
 		alchModeChooser.setToolTipText("Fixed list: listed items always go to Alch, including best gear and special weapons. Flexible: replacement and surplus rules. Personal choices win.");
@@ -289,7 +290,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 			BorderFactory.createLineBorder(ColorScheme.BORDER_COLOR),
 			BorderFactory.createEmptyBorder(8, 8, 8, 8)));
 		JLabel heading = new JLabel("NEXT STEP");
-		heading.setFont(FontManager.getRunescapeSmallFont());
+		heading.setFont(getRunescapeSmallFont());
 		heading.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 		instruction.add(heading, BorderLayout.NORTH);
 		instruction.add(nextMoveLabel, BorderLayout.CENTER);
@@ -342,7 +343,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		title.setFont(FontManager.getRunescapeBoldFont());
 		title.setForeground(ColorScheme.TEXT_COLOR);
 		title.setAlignmentX(LEFT_ALIGNMENT);
-		presetChooser.setFont(FontManager.getRunescapeSmallFont());
+		presetChooser.setFont(getRunescapeSmallFont());
 		presetChooser.setAlignmentX(LEFT_ALIGNMENT);
 		presetChooser.setMaximumSize(new Dimension(SIDEBAR_CONTENT_WIDTH, 24));
 		presetChooser.setPrototypeDisplayValue("Ironman: Custom layout");
@@ -411,7 +412,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		for (JButton button : new JButton[] {analyzeButton, showBankButton,
 			toggleButton, assignCategoriesButton, tabOrderButton})
 		{
-			button.setFont(FontManager.getRunescapeSmallFont());
+			button.setFont(getRunescapeSmallFont());
 			button.setPreferredSize(new Dimension(SIDEBAR_CONTENT_WIDTH,
 				button == analyzeButton || button == showBankButton ? 36 : 30));
 		}
@@ -423,7 +424,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		actions.setOpaque(false);
 		actions.add(row, BorderLayout.CENTER);
 		workflowSteps = label("<html>1. Analyze your bank<br>2. Edit the blueprint<br>3. Follow the sorting guide</html>");
-		workflowSteps.setFont(FontManager.getRunescapeSmallFont());
+		workflowSteps.setFont(getRunescapeSmallFont());
 		workflowSteps.setForeground(ColorScheme.TEXT_COLOR);
 		actions.add(workflowSteps, BorderLayout.SOUTH);
 		return actions;
@@ -436,7 +437,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		header.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, ColorScheme.MEDIUM_GRAY_COLOR));
 
 		JLabel caption = new JLabel(DETAILS_LABEL);
-		caption.setFont(FontManager.getRunescapeSmallFont());
+		caption.setFont(getRunescapeSmallFont());
 		caption.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 
 		header.add(caption, BorderLayout.WEST);
@@ -487,11 +488,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	private void setLayoutEditorVisible(boolean visible)
 	{
 		layoutEditor.setVisible(visible);
-		if (visible)
-		{
-			layoutPlan = bankLayoutModel.plan().completedFor(bankLayoutModel.preset());
-			renderLayoutEditor();
-		}
+		if (visible) renderLayoutEditor();
 		tabOrderButton.setToolTipText(visible
 			? "Close the tab layout editor" : "Choose which categories go on which tab");
 		revalidate();
@@ -517,7 +514,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	 */
 	void moveTagTo(String tagKey, int destinationIndex)
 	{
-		layoutPlan = bankLayoutModel.plan().completedFor(bankLayoutModel.preset());
+		layoutPlan = currentLayout();
 		applyLayoutPlan(layoutPlan.withTagAt(tagKey, destinationIndex));
 	}
 
@@ -538,8 +535,13 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	/** Reorders a category within its destination, which decides what leads the tab. */
 	void shiftWithinSelected(String tagKey, int offset)
 	{
-		layoutPlan = bankLayoutModel.plan().completedFor(bankLayoutModel.preset());
+		layoutPlan = currentLayout();
 		applyLayoutPlan(layoutPlan.withTagShifted(tagKey, offset));
+	}
+
+	private BankLayoutPlan currentLayout()
+	{
+		return bankLayoutModel.plan().completedFor(bankLayoutModel.preset());
 	}
 
 	private void applyLayoutPlan(BankLayoutPlan updated)
@@ -558,7 +560,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	private void renderLayoutEditor()
 	{
 		forgetBlueprintButton.setVisible(!bankLayoutModel.acceptedBlueprint().isEmpty());
-		layoutPlan = bankLayoutModel.plan().completedFor(bankLayoutModel.preset());
+		layoutPlan = currentLayout();
 		layoutHelp.setText(sidebarHtml(layoutHelpText()));
 		BankOrganizationPreview preview = guideController.bankAnalysisStatus()
 			.organizationPreview()
@@ -620,24 +622,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		int position = onDestination.indexOf(key);
 		boolean isFallback = BankLayoutPlan.FALLBACK_TAG_KEY.equals(key);
 
-		JPanel row = new JPanel(new BorderLayout(4, 0));
-		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		row.setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createMatteBorder(0, 3, 0, 0,
-				CategoryPalette.colorForCategory(tag.getCategoryKey(), destination)),
-			BorderFactory.createEmptyBorder(2, 4, 2, 0)));
-		sizeToSidebar(row, 40);
-
-		int itemCount = tagCounts.getOrDefault(key, 0);
-		JLabel name = new JLabel("<html><body width='" + LAYOUT_NAME_WIDTH + "'>" + tag.getName()
-			+ "<br><font color='#9a9a9a'>" + itemCount
-			+ " items</font></body></html>");
-		name.setFont(FontManager.getRunescapeSmallFont());
-		name.setForeground(Color.WHITE);
-		name.setToolTipText(tag.getName());
-
-		JPanel buttons = new JPanel(new GridLayout(1, 0, 1, 0));
-		buttons.setOpaque(false);
+		JPanel buttons = rowButtons();
 		List<BankBlockDescriptor> blocks = blocksFor(key);
 		buttons.add(layoutButton("≡", blocks.size() >= 2
 				? (key.equals(arrangeOpenTagKey)
@@ -659,8 +644,11 @@ final class IronmanBankArchitectPanel extends PluginPanel
 					+ fallbackName() + " tab",
 			!isFallback, event -> removeFromTab(key)));
 
-		row.add(name, BorderLayout.CENTER);
-		row.add(buttons, BorderLayout.EAST);
+		JPanel row = layoutRow(tag.getName(), "<br><font color='#9a9a9a'>" + tagCounts.getOrDefault(key, 0)
+			+ " items</font>", buttons, 40);
+		row.setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createMatteBorder(0, 3, 0, 0, CategoryPalette.colorForCategory(tag.getCategoryKey(), destination)),
+			BorderFactory.createEmptyBorder(2, 4, 2, 0)));
 		return row;
 	}
 
@@ -697,7 +685,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		reset.setOpaque(false);
 		reset.setBorder(BorderFactory.createEmptyBorder(2, 16, 2, 2));
 		JButton resetButton = new JButton("Reset to curated order");
-		resetButton.setFont(FontManager.getRunescapeSmallFont());
+		resetButton.setFont(getRunescapeSmallFont());
 		resetButton.setToolTipText(
 			"Forget this tag's saved order; the curated order stands again");
 		resetButton.addActionListener(event ->
@@ -710,21 +698,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	private JPanel blockRow(String tagKey, List<BankBlockDescriptor> blocks, int index)
 	{
 		BankBlockDescriptor block = blocks.get(index);
-		JPanel row = new JPanel(new BorderLayout(4, 0));
-		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		row.setBorder(BorderFactory.createEmptyBorder(1, 16, 1, 0));
-		sizeToSidebar(row, 24);
-
-		String countNote = block.getMemberCount() > 1
-			? " <font color='#9a9a9a'>(" + block.getMemberCount() + ")</font>" : "";
-		JLabel name = new JLabel("<html><body width='" + LAYOUT_NAME_WIDTH + "'>"
-			+ block.getDisplayName() + countNote + "</body></html>");
-		name.setFont(FontManager.getRunescapeSmallFont());
-		name.setForeground(Color.WHITE);
-		name.setToolTipText(block.getDisplayName());
-
-		JPanel buttons = new JPanel(new GridLayout(1, 0, 1, 0));
-		buttons.setOpaque(false);
+		JPanel buttons = rowButtons();
 		buttons.add(layoutButton("⤒", "Send this block to the top", index > 0,
 			event -> moveBlock(tagKey, index, 0)));
 		buttons.add(layoutButton("▲", "Move this block earlier", index > 0,
@@ -732,6 +706,29 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		buttons.add(layoutButton("▼", "Move this block later", index < blocks.size() - 1,
 			event -> moveBlock(tagKey, index, index + 1)));
 
+		String count = block.getMemberCount() > 1
+			? " <font color='#9a9a9a'>(" + block.getMemberCount() + ")</font>" : "";
+		JPanel row = layoutRow(block.getDisplayName(), count, buttons, 24);
+		row.setBorder(BorderFactory.createEmptyBorder(1, 16, 1, 0));
+		return row;
+	}
+
+	private static JPanel rowButtons()
+	{
+		JPanel buttons = new JPanel(new GridLayout(1, 0, 1, 0));
+		buttons.setOpaque(false);
+		return buttons;
+	}
+
+	private JPanel layoutRow(String title, String detail, JPanel buttons, int height)
+	{
+		JPanel row = new JPanel(new BorderLayout(4, 0));
+		row.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		sizeToSidebar(row, height);
+		JLabel name = new JLabel("<html><body width='" + LAYOUT_NAME_WIDTH + "'>" + title + detail + "</body></html>");
+		name.setFont(getRunescapeSmallFont());
+		name.setForeground(Color.WHITE);
+		name.setToolTipText(title);
 		row.add(name, BorderLayout.CENTER);
 		row.add(buttons, BorderLayout.EAST);
 		return row;
@@ -796,16 +793,13 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		final List<String> keys = new ArrayList<>();
 		for (BankTag tag : BankTags.all())
 		{
-			if (layoutPlan.destinationOf(tag.getKey()) == destination)
-			{
-				continue;
-			}
+			int current = layoutPlan.destinationOf(tag.getKey());
+			if (current == destination) continue;
 			keys.add(tag.getKey());
-			chooser.addItem(tag.getName() + "  (" + (BankTags.isOptional(tag.getKey())
-				&& layoutPlan.destinationOf(tag.getKey()) < 0 ? "optional" : destinationName(layoutPlan.destinationOf(tag.getKey()))) + ")");
+			chooser.addItem(tag.getName() + "  (" + (current < 0 ? "optional" : destinationName(current)) + ")");
 		}
 
-		chooser.setFont(FontManager.getRunescapeSmallFont());
+		chooser.setFont(getRunescapeSmallFont());
 		chooser.setFocusable(false);
 		chooser.setEnabled(!keys.isEmpty());
 		chooser.setToolTipText("Put a category or tag on " + destinationName(destination));
@@ -834,7 +828,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	private JCheckBox layoutOptionBox(String text, String tooltip)
 	{
 		JCheckBox box = new JCheckBox(text);
-		box.setFont(FontManager.getRunescapeSmallFont());
+		box.setFont(getRunescapeSmallFont());
 		box.setForeground(Color.WHITE);
 		box.setOpaque(false);
 		box.setFocusPainted(false);
@@ -844,9 +838,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 			if (!refreshingOptions)
 			{
 				BankLayoutOptions base = bankLayoutModel.options();
-				bankLayoutModel.saveOptions(new BankLayoutOptions(base.fillGearRows(), base.fillHerbloreRows(),
-					alchPileBox.isSelected(), ordersOf(base), base.gearLayout(), base.potionDoses(),
-					base.runeOrder(), base.teleportOrder(), base.gatherFrequentlyUsed()).withAlchMode(base.alchMode()));
+				bankLayoutModel.saveOptions(base.withAlchPile(alchPileBox.isSelected()));
 				refreshLayoutOptions();
 				refreshProfiles();
 			}
@@ -875,7 +867,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	{
 		return LAYOUT_EDITOR_HELP + "Header arrows move whole blueprint tabs, including saved item positions. "
 			+ (bankLayoutModel.preset().getType() == BankPresetType.MAIN
-			? "Main keeps potion families in dose order 4 to 1. Herbs run by stage: grimy, clean, seeds, unfinished."
+			? "Main defaults to potion families in dose order 4 to 1. Herbs run by stage: grimy, clean, seeds, unfinished."
 			: "Ironman puts complete Herblore recipes first; incomplete ingredients run by kind. Moving Part Doses beside Potions keeps all ingredients compact.");
 	}
 
@@ -932,14 +924,14 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		return optionChooser(GearLayout.values(), options.gearLayout(),
 			"<html>Best in slot: full Melee, Ranged and Magic columns, with your best owned gear first.<br>"
 				+ "Other armour sets stay together vertically. Shared items appear once.<br>Sets and list provide alternative arrangements.</html>",
-			this::withGearLayout);
+			BankLayoutOptions::withGearLayout);
 	}
 
 	private JComboBox<TabOrder> orderChooser(BankLayoutOptions options, BankCategorySortMode mode,
 		String tooltip)
 	{
 		return optionChooser(TabOrder.values(), options.orderFor(mode), tooltip,
-			(base, chosen) -> withOrder(base, mode, chosen));
+			(base, chosen) -> base.withOrder(mode, chosen));
 	}
 
 	private <T> JComboBox<T> optionChooser(T[] values, T selected, String tooltip,
@@ -962,10 +954,10 @@ final class IronmanBankArchitectPanel extends PluginPanel
 
 	private void styleChooser(JComboBox<?> chooser)
 	{
-		chooser.setFont(FontManager.getRunescapeSmallFont());
+		chooser.setFont(getRunescapeSmallFont());
 		chooser.setFocusable(false);
 		sizeToSidebar(chooser, 20);
-		nameTheClosedChooser(chooser);
+		nameTheClosedChooser(chooser, "Layout");
 	}
 
 	/**
@@ -978,11 +970,6 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	 * would cost a row in a sidebar already short of them, so the name rides on
 	 * the closed value instead - the one place it is always visible.</p>
 	 */
-	private <T> void nameTheClosedChooser(JComboBox<T> chooser)
-	{
-		nameTheClosedChooser(chooser, "Layout");
-	}
-
 	private <T> void nameTheClosedChooser(JComboBox<T> chooser, String label)
 	{
 		ListCellRenderer<? super T> base = chooser.getRenderer();
@@ -995,39 +982,6 @@ final class IronmanBankArchitectPanel extends PluginPanel
 			}
 			return cell;
 		});
-	}
-
-	private BankLayoutOptions withGearLayout(BankLayoutOptions base, GearLayout gearLayout)
-	{
-		return new BankLayoutOptions(base.fillGearRows(), base.fillHerbloreRows(), base.alchPile(),
-			ordersOf(base), gearLayout, base.potionDoses(), base.runeOrder(), base.teleportOrder(), base.gatherFrequentlyUsed()).withAlchMode(base.alchMode());
-	}
-
-	private BankLayoutOptions withOrder(BankLayoutOptions base, BankCategorySortMode mode,
-		TabOrder order)
-	{
-		Map<BankCategorySortMode, TabOrder> orders = ordersOf(base);
-		orders.put(mode, order);
-		if (mode == BankCategorySortMode.MAIN)
-		{
-			// One setting behind three categories: choosing for the main tab
-			// chooses for the teleports and currency that share it.
-			orders.put(BankCategorySortMode.TELEPORTS, order);
-			orders.put(BankCategorySortMode.CURRENCY, order);
-		}
-		return new BankLayoutOptions(base.fillGearRows(), base.fillHerbloreRows(), base.alchPile(),
-			orders, base.gearLayout(), base.potionDoses(), base.runeOrder(), base.teleportOrder(), base.gatherFrequentlyUsed()).withAlchMode(base.alchMode());
-	}
-
-	private Map<BankCategorySortMode, TabOrder> ordersOf(BankLayoutOptions base)
-	{
-		Map<BankCategorySortMode, TabOrder> orders =
-			new EnumMap<>(BankCategorySortMode.class);
-		for (BankCategorySortMode mode : BankCategorySortMode.values())
-		{
-			orders.put(mode, base.orderFor(mode));
-		}
-		return orders;
 	}
 
 	private void refreshLayoutOptions()
@@ -1051,7 +1005,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		java.awt.event.ActionListener action)
 	{
 		JButton button = new JButton(text);
-		button.setFont(FontManager.getRunescapeSmallFont());
+		button.setFont(getRunescapeSmallFont());
 		button.setMargin(new Insets(0, 0, 0, 0));
 		button.setFocusPainted(false);
 		button.setToolTipText(tooltip);
@@ -1106,11 +1060,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	 */
 	private void exportLayout()
 	{
-		String matching = bankLayoutModel.matchingProfile();
-		String code = BankLayoutShareCode.encode(
-			matching.isEmpty() ? "Shared layout" : matching, layoutPlan, bankLayoutModel.preset());
-		Toolkit.getDefaultToolkit().getSystemClipboard()
-			.setContents(new StringSelection(code), null);
+		copyLayout("", layoutPlan, BlueprintItemOrders.EMPTY);
 		JOptionPane.showMessageDialog(this,
 			"Layout copied to your clipboard. Paste it to share it.",
 			"Tab layout exported", JOptionPane.INFORMATION_MESSAGE);
@@ -1120,35 +1070,36 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	 * Reads a pasted share code into a new saved layout. It is always saved under
 	 * a free name, so importing can never overwrite a layout the player built.
 	 */
-	private void importLayout()
+	private void importLayout(Component parent)
 	{
-		String pasted = JOptionPane.showInputDialog(this,
-			"Paste the layout code you were given:", "");
+		String pasted = JOptionPane.showInputDialog(parent,
+			"Paste a layout code or Blueprint Export:", "");
 		if (pasted == null)
 		{
 			return;
 		}
 
-		java.util.Optional<BankLayoutShareCode> decoded = BankLayoutShareCode.decode(pasted);
-		if (!decoded.isPresent())
+		BankLayoutShareCode decoded = BankLayoutShareCode.decode(pasted).orElse(null);
+		if (decoded == null)
 		{
-			JOptionPane.showMessageDialog(this,
+			JOptionPane.showMessageDialog(parent,
 				"That does not look like a Bank Architect layout code.",
 				"Import failed", JOptionPane.WARNING_MESSAGE);
 			return;
 		}
 
-		if (decoded.get().getPresetType() != bankLayoutModel.preset().getType())
+		if (decoded.getPresetType() != bankLayoutModel.preset().getType())
 		{
-			JOptionPane.showMessageDialog(this, "Choose the " + decoded.get().getPresetType()
+			JOptionPane.showMessageDialog(parent, "Choose the " + decoded.getPresetType()
 				+ " preset before importing this layout.", "Different preset", JOptionPane.INFORMATION_MESSAGE);
 			return;
 		}
-		BankLayoutPlan imported = BankLayoutPlan
-			.parse(bankLayoutModel.preset(), decoded.get().getPlan())
-			.completedFor(bankLayoutModel.preset());
-		bankLayoutModel.saveProfile(freeProfileName(decoded.get().getName()), imported);
-		layoutPlan = bankLayoutModel.plan().completedFor(bankLayoutModel.preset());
+		BankLayoutPlan imported = BankLayoutPlan.parse(bankLayoutModel.preset(), decoded.getPlan());
+		String name = BankLayoutProfiles.freeName(decoded.getName(), bankLayoutModel.profileNames());
+		bankLayoutModel.saveProfile(name, imported, decoded.getItemOrders().orElse(BlueprintItemOrders.EMPTY));
+		if (!bankLayoutModel.profileNames().contains(name))
+			JOptionPane.showMessageDialog(parent, "No free profile slots. Remove an unused profile before importing.");
+		layoutPlan = currentLayout();
 		renderLayoutEditor();
 	}
 
@@ -1162,12 +1113,6 @@ final class IronmanBankArchitectPanel extends PluginPanel
 
 		bankLayoutModel.deleteProfile(matching);
 		renderLayoutEditor();
-	}
-
-	/** A name no saved layout is using yet. */
-	private String freeProfileName(String wanted)
-	{
-		return BankLayoutProfiles.freeName(wanted, bankLayoutModel.profileNames());
 	}
 
 	private String fallbackName()
@@ -1199,17 +1144,13 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	private JButton layoutButton(String glyph, String tooltip, boolean enabled,
 		java.awt.event.ActionListener action)
 	{
-		JButton button = new JButton(glyph);
+		JButton button = layoutActionButton(glyph, tooltip, action);
 		button.setPreferredSize(new Dimension(20, 20));
-		button.setMargin(new Insets(0, 0, 0, 0));
 		// The RuneScape font draws none of these glyphs and RuneLite makes it
 		// the Swing-wide default, so inheriting any "default" font still shows
 		// tofu; the controls ask for a real system font by name.
 		button.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 12));
-		button.setFocusPainted(false);
-		button.setToolTipText(tooltip);
 		button.setEnabled(enabled);
-		button.addActionListener(action);
 		return button;
 	}
 
@@ -1250,7 +1191,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	private JLabel emptyDestinationNote()
 	{
 		JLabel note = new JLabel("Empty - this tab is not created");
-		note.setFont(FontManager.getRunescapeSmallFont());
+		note.setFont(getRunescapeSmallFont());
 		note.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 		note.setBorder(BorderFactory.createEmptyBorder(0, 5, 2, 0));
 		sizeToSidebar(note, 14);
@@ -1334,7 +1275,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	{
 		refreshPresetChoices();
 		arrangeOpenTagKey = null;
-		layoutPlan = bankLayoutModel.plan().completedFor(bankLayoutModel.preset());
+		layoutPlan = currentLayout();
 		if (layoutEditor.isVisible()) renderLayoutEditor();
 		refreshStatus();
 	}
@@ -1374,7 +1315,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	 */
 	private void refreshAnalysis()
 	{
-		BankLayoutPlan latestPlan = bankLayoutModel.plan().completedFor(bankLayoutModel.preset());
+		BankLayoutPlan latestPlan = currentLayout();
 		boolean planChanged = !latestPlan.serialize().equals(layoutPlan.serialize());
 		layoutPlan = latestPlan;
 		BankAnalysisStatus analysis = guideController.bankAnalysisStatus();
@@ -1524,7 +1465,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 			// Painted after the sprite so both stay readable over any icon. The
 			// tab's own number goes top left and the item count bottom right, so
 			// the cell says which tab it is even before the bank is scanned.
-			graphics.setFont(FontManager.getRunescapeSmallFont());
+			graphics.setFont(getRunescapeSmallFont());
 			FontMetrics metrics = graphics.getFontMetrics();
 			String label = destinationLabel(categoryIndex);
 			drawTag(graphics, label, 2, metrics.getAscent() + 1,
@@ -1600,8 +1541,15 @@ final class IronmanBankArchitectPanel extends PluginPanel
 			bankDialog.setLocationRelativeTo(this);
 			exportBlueprintButton = new JButton("Copy Blueprint Export");
 			exportBlueprintButton.addActionListener(event -> copyBlueprintExport());
-			blueprintEditor = new BlueprintEditorPanel(bankLayoutModel, this::itemCell,
-				editing -> exportBlueprintButton.setEnabled(!editing));
+			exportBlueprintButton.setToolTipText("Includes bank contents and saved positions, even for absent items. Review before sharing.");
+			JButton importBlueprintButton = new JButton("Import Blueprint");
+			importBlueprintButton.setToolTipText("Paste a Blueprint Export or share code as a new layout, with its saved item order");
+			importBlueprintButton.addActionListener(event -> importLayout(bankDialog));
+			blueprintEditor = new BlueprintEditorPanel(bankLayoutModel, this::itemCell, editing -> {
+				exportBlueprintButton.setEnabled(!editing);
+				importBlueprintButton.setEnabled(!editing);
+				importButton.setEnabled(!editing);
+			});
 			blueprintEditor.configureBankPreview(snapshot -> {
 				if (previewOnBank.isSelected() && bankDialog != null && bankDialog.isVisible()) bankPreview.accept(snapshot);
 			});
@@ -1613,7 +1561,10 @@ final class IronmanBankArchitectPanel extends PluginPanel
 			});
 			JPanel footer = new JPanel(new BorderLayout());
 			footer.add(previewOnBank, BorderLayout.WEST);
-			footer.add(exportBlueprintButton, BorderLayout.CENTER);
+			JPanel buttons = new JPanel(new GridLayout(1, 0, 2, 0));
+			buttons.add(exportBlueprintButton);
+			buttons.add(importBlueprintButton);
+			footer.add(buttons, BorderLayout.CENTER);
 			bankDialog.add(blueprintEditor, BorderLayout.CENTER);
 			bankDialog.add(footer, BorderLayout.SOUTH);
 			bankDialog.addWindowListener(new java.awt.event.WindowAdapter()
@@ -1632,6 +1583,12 @@ final class IronmanBankArchitectPanel extends PluginPanel
 		blueprintEditor.publishBankPreview();
 	}
 
+	private void copyLayout(String prefix, BankLayoutPlan plan, BlueprintItemOrders items)
+	{
+		String code = BankLayoutShareCode.encode(bankLayoutModel.matchingProfile(), plan, bankLayoutModel.preset(), items);
+		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(prefix + code), null);
+	}
+
 	private void copyBlueprintExport()
 	{
 		BankOrganizationPreview preview = guideController.organizationPreview();
@@ -1640,9 +1597,12 @@ final class IronmanBankArchitectPanel extends PluginPanel
 			return;
 		}
 
-		String export = BankBlueprintTextExporter.export(preview);
-		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(export), null);
+		copyLayout(BankBlueprintTextExporter.export(preview) + "\n" + BankLayoutShareCode.EXPORT_LABEL,
+			bankLayoutModel.plan(), bankLayoutModel.options().itemOrders());
 		exportBlueprintButton.setText("Copied Blueprint Export");
+		Timer restore = new Timer(2000, event -> exportBlueprintButton.setText("Copy Blueprint Export"));
+		restore.setRepeats(false);
+		restore.start();
 	}
 
 	private void refreshBankDialog(BankOrganizationPreview preview)
@@ -1734,7 +1694,7 @@ final class IronmanBankArchitectPanel extends PluginPanel
 	private static JLabel mutedLabel(String text)
 	{
 		JLabel label = new JLabel(sidebarHtml(text));
-		label.setFont(FontManager.getRunescapeSmallFont());
+		label.setFont(getRunescapeSmallFont());
 		label.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 		return label;
 	}

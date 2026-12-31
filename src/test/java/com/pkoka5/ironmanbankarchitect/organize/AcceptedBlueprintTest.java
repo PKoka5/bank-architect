@@ -19,6 +19,28 @@ public class AcceptedBlueprintTest
 	private static final String CONTEXT = "Ironman|Personal|gear+tools|fixed-alch";
 	private static final BankLayoutPlan PLAN = BankLayoutPlan.defaultFor(BankPresets.IRONMAN);
 
+	@Test public void handSwapsKeepTheSavedSlotAndDestinationWithoutChangingRealIds()
+	{
+		for (int[] pair : new int[][]{{25644,29775},{20720,29777},{24880,29774}})
+		for (int former : pair)
+		{
+			int current = former == pair[0] ? pair[1] : pair[0];
+			BankOrganizationPreview old = bank(tab(item(995,"currency"),item(former,"tools"),item(1,"gear")),tab());
+			String kept = AcceptedBlueprint.capture(old,CONTEXT);
+			BankOrganizationPreview live = bank(tab(item(1,"gear"),item(995,"currency")),tab(item(current,"tools")));
+			assertTab(apply(kept, live),0,995,current,1);
+			assertTab(apply(kept, live),1);
+			assertTab(apply(kept, old),0,995,former,1);
+			BlueprintItemOrders saved = BlueprintItemOrders.fromPreview(old);
+			assertTab(saved.apply(live,PLAN),0,995,current,1);
+			BlueprintItemOrders edited = saved.forLiveTools(live).withTab(0,Arrays.asList(1,current,995));
+			assertTab(BlueprintItemOrders.parse(edited.serialize()).apply(old,PLAN),0,1,former,995);
+			BankOrganizationPreview both = bank(tab(item(1,"gear"),item(995,"currency")),tab(item(current,"tools"),item(former,"tools")));
+			assertTab(apply(kept,both),0,995,former,1);
+			assertTab(apply(kept,both),1,current);
+		}
+	}
+
 	@Test public void allWholeTabMovesKeepAcceptedOrderIncludingDuplicatesAbsentItemsAndOlderRules()
 	{
 		BankPreviewItem[][] source=new BankPreviewItem[10][];

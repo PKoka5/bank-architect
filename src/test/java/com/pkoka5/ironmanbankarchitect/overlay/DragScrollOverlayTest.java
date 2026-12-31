@@ -58,6 +58,31 @@ public class DragScrollOverlayTest
 	@Parameterized.Parameter
 	public RearrangeMode mode;
 
+	@Test public void autoWaitsForAManualSwitchWithoutAdvancingTheBank()
+	{
+		Fixture fixture = new Fixture(mode);
+		fixture.auto = true;
+		fixture.liveMode = 1;
+		fixture.render();
+		assertTrue(fixture.text(), fixture.text().contains("Switch to Swap"));
+		int percent = fixture.controller.getGuideProgressPercent();
+		fixture.tick++;
+		fixture.render();
+		assertTrue(fixture.text().contains("Switch to Swap"));
+		fixture.liveMode = 0;
+		fixture.render();
+		assertTrue(fixture.text(), fixture.text().contains("swap the highlighted"));
+		assertEquals(percent, fixture.controller.getGuideProgressPercent());
+		fixture.liveMode = 1;
+		fixture.highlights = false;
+		fixture.render();
+		assertTrue(fixture.text(), fixture.text().contains("highlight is disabled"));
+		fixture.highlights = true;
+		fixture.liveMode = 2;
+		fixture.render();
+		assertTrue(fixture.text(), fixture.text().contains("Waiting for Swap or Insert"));
+	}
+
 	@Test public void endpointVisibilityMatrixKeepsSourceAndTargetGuidance() throws IOException
 	{
 		int[] positions = {40, 130, 280, 90};
@@ -267,10 +292,13 @@ public class DragScrollOverlayTest
 		private Widget draggedWidget;
 		private int tick = 100;
 		private int placeholderRawId = -1;
+		private boolean auto, highlights = true;
+		private int liveMode;
 
 		private Fixture(RearrangeMode mode)
 		{
 			this.mode = mode;
+			liveMode = mode == RearrangeMode.INSERT ? 1 : 0;
 			List<BankPreviewItem> planned = new ArrayList<>();
 			int[] actual = new int[48];
 			for (int slot = 0; slot < actual.length; slot++)
@@ -327,8 +355,7 @@ public class DragScrollOverlayTest
 						|| (Integer) arguments[0] == InterfaceID.Bankmain.ITEMS_CONTAINER ? grid : null;
 					case "getItemContainer": assertEquals(InventoryID.BANK, ((Integer) arguments[0]).intValue()); return bank;
 					case "getItemDefinition": return composition((Integer) arguments[0]);
-					case "getVarbitValue": return (Integer) arguments[0] == VarbitID.BANK_INSERTMODE
-						&& mode == RearrangeMode.INSERT ? 1 : 0;
+					case "getVarbitValue": return (Integer) arguments[0] == VarbitID.BANK_INSERTMODE ? liveMode : 0;
 					case "getVarcIntValue": return (Integer) arguments[0] == VarClientID.BANKTAGS_ACTIVE_TAG ? -1 : 0;
 					case "getVarcStrValue": return "";
 					case "getTickCount": return tick;
@@ -343,7 +370,9 @@ public class DragScrollOverlayTest
 				(instance, method, arguments) -> {
 					switch (method.getName())
 					{
-						case "suggestNextMove": return true;
+						case "suggestNextMove": return highlights;
+						case "autoRearrange": return auto;
+						case "preferredRearrangeMode": return RearrangeMode.SWAP;
 						case "hideSortedHighlights": return false;
 						case "tabOrder": return "";
 						default: throw new AssertionError("Unexpected config read " + method.getName());

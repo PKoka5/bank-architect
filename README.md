@@ -66,6 +66,9 @@ from bank-resizing plugins are not currently supported.
 3. **Prepare the bank:** open the vanilla **All items** view and clear bank
    search and bank-tag filters. Either rearrange mode works; **Insert** mode
    usually needs fewer drags than **Swap** and the guide reports both counts.
+   Enable **Auto rearrange guidance** with **Show next manual move** to compare
+   remaining drags plus one click for switching modes. **Auto tie preference**
+   decides equal totals. Switch modes manually when prompted.
 4. **Follow manual guidance:** select **Sorting Guide**. The overlay describes
    one supported manual tab or item move at a time. Where suitable, it suggests
    moving neighboring tabs as a whole to preserve their contents. You perform
@@ -163,16 +166,19 @@ for that release; release notes are bundled with the plugin and require no netwo
 The three header icons provide **Updates** (all bundled release notes), **Settings**
 (this plugin's RuneLite configuration), and **GitHub issues** (a new issue in your
 browser). Reading update history preserves your blueprint and does not dismiss
-an unread update notice. Copy a bank layout with **Copy Blueprint Export** in the
-blueprint dialog when including it in a bug report.
+an unread update notice. **Copy Blueprint Export** includes bank contents,
+quantities and saved positions, even for items currently absent. Check the
+clipboard text before sharing it in a bug report.
 
 Open **Open Blueprint**, select a tab, then **Edit this tab**. Click an item to select
 it with a green border, choose **Swap** or **Insert**, then click the target slot.
 Swap exchanges the two items. Insert puts the selected item at the clicked slot
 and shifts the items between them. Click the selected item again to deselect it.
-For example, place coins first and platinum tokens second. To move one item between tabs, drag it onto
-the destination tab's header, then select its position there. If that tab holds
-multiple tags, choose the destination tag; an empty tab needs a tag assigned in Layout first.
+For example, place coins first and platinum tokens second. To move an item to another tab, drag it onto
+the destination tab's header or use **Assign category...**. The item appends to the end of that tab
+while your current tab stays open, so you can keep moving items; open the destination tab to place it
+precisely. If that tab holds multiple tags, choose the destination tag; an empty tab needs a tag
+assigned in Layout first. Clicking an item without **Edit this tab** shows this reminder.
 
 **Undo** reverses a draft move, **Cancel** discards the draft, and **Save** stores
 all changes together for the active profile. Export and guidance use the saved
@@ -180,10 +186,12 @@ blueprint. A changed bank or profile requires reopening Edit before saving.
 You still move every real bank item manually.
 
 Manual item order takes priority over automatic shapes and block arrangements.
-Absent items keep their saved relative positions for when they return; new items
-append. **Reset tab order** restores automatic ordering and releases individual
-items moved into that tab. It preserves category corrections made through the bank
-menu. A saved cross-tab destination becomes inactive if you change that item's
+Absent items keep their saved relative positions for when they return. New items
+append. The Imcando hammer, Bruma torch and Amy's saw keep their saved positions
+when switched between hands. If both forms are present, each keeps its own identity. **Reset tab order** restores automatic ordering. When items were moved into
+that tab, it asks whether they keep that destination (**Order only**) or return to
+their own categories (**Order and moved items**). It always preserves category
+corrections made through the bank menu. A saved cross-tab destination becomes inactive if you change that item's
 category correction or move its destination tag to another tab.
 
 ## Choosing your tab layout
@@ -202,7 +210,7 @@ cross-tab assignments. The option also works for Main and empty destinations.
 
 Changes are saved locally. Use **Tab Layout > Save as** to include the choices
 in a named layout; switching layouts restores that layout's choices. Layout
-share codes include these choices, but never individual saved item positions.
+share codes include these choices. Only a full Blueprint Export includes saved item positions.
 
 ### Use your current bank as the blueprint
 
@@ -214,14 +222,30 @@ layout. Existing names get a numbered suffix.
 Analyze again or reopen the bank: these saved positions remain the target, including
 mixed-category tabs and placeholders. Missing items keep their saved positions for
 when they return; new items follow their automatic category placement and append.
-Category changes do not undo captured positions. **Assign category...** in the item
-editor can move an individual item again, and **Reset tab order** releases the saved
-positions in that tab. Use the header preset chooser to switch back to your previous layout.
+Moving a category to a different tab in **Tab Layout** moves its captured items together,
+keeping their relative order. Individual bank-menu corrections leave captured positions in place.
+**Assign category...** in the item
+editor can move an individual item again, and **Reset tab order** with **Order and
+moved items** releases the saved positions in that tab. Use the header preset chooser to switch back to your previous layout.
 
 Remove bank fillers before saving. If bank contents, the active layout or the
 analysis changes while saving, nothing is overwritten; analyze and try again.
-Captured item positions are local to your saved layout; layout share codes still
-share category assignments rather than individual item positions.
+To return a captured layout to automatic sorting, use **Reset tab order** on
+each tab with saved positions and choose **Order and moved items** when prompted.
+Your tab layout and bank-menu corrections stay in place.
+
+### Transfer a saved blueprint
+
+Select **Copy Blueprint Export** in the blueprint window. On the receiving
+profile, choose the same base preset, then paste the entire text or its final
+share code into **Import Blueprint** or **Tab Layout > Import**. Imports use a
+new name, adding a number if needed. Finish or cancel any open edit first.
+
+The closing `BAv3` code includes the layout, saved item order and destinations
+from the editor or **Save current bank**. It does not import quantities,
+personal settings or the separate **Keep this proposal** snapshot. A blueprint
+without saved positions uses a regular layout code. Older exports without a
+code cannot be imported. Use **Tab Layout > Export** to share only the layout.
 
 ### Arrange categories
 
@@ -269,8 +293,8 @@ its defaults. Saved customs keep their own layout preferences and corrections.
 
 - **Save as** stores the current layout under a name.
 - **Export** copies it to your clipboard as a share code you can paste anywhere.
-- **Import** reads a code someone gave you. It is always saved under a free
-  name, so importing never overwrites a layout you built.
+- **Import** accepts layout codes and Blueprint Exports. A full profile list
+  must have a free slot before import can succeed.
 - **Delete** forgets a saved layout. The bundled one cannot be deleted.
 
 A share code looks like `BAv1~Maugor setup~frequently-used+runes|gear|...` — the
@@ -380,8 +404,10 @@ herb, clean herb, seed, unfinished potion, secondary, then the 3, 2 and 1 dose.
 Incomplete recipes follow by kind: grimy herbs, clean herbs, seeds, unfinished
 potions, secondaries and doses. Placeholders count as present; no missing items
 or empty cells are invented.
-Main starts with dense runs by kind and keeps finished potion families in 4–3–2–1
-dose order with Food & Potions.
+Main starts with dense runs by kind. **By family** (the Main default) keeps finished
+potions in 4–3–2–1 dose order. **Grab area** puts full potions first and sends
+partial doses to **Part Doses**, after food in the default layout. A saved item
+sequence still takes priority until you reset that tab's order.
 
 Move **Part Doses** onto the tab that holds **Potions** and it changes to
 **runs by kind** instead: grimy herbs, clean herbs, seeds, unfinished potions

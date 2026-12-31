@@ -34,7 +34,7 @@ final class SupplyItemSorter
 			.comparingInt((BankPreviewItem item) -> doseOrder == PotionDoseOrder.BY_FAMILY
 				? byFamilyRoleRank(item, metadataCatalog) : roleRank(item, metadataCatalog))
 			.thenComparingInt(item -> complete(item, metadataCatalog, doses) ? 0 : 1)
-			.thenComparingInt(item -> doseMetadataRank(item, metadataCatalog))
+			.thenComparingInt(item -> doseMetadata(item, metadataCatalog).isPresent() ? 0 : 1)
 			.thenComparingInt(item -> foodMetadataRank(item, metadataCatalog))
 			.thenComparingInt(item -> -immediateHealMax(item, metadataCatalog))
 			.thenComparingInt(item -> -immediateHealMin(item, metadataCatalog))
@@ -117,15 +117,6 @@ final class SupplyItemSorter
 		if (subcategory.contains("drink")) return 40;
 		if (subcategory.contains("potion") || name.contains(" mix")) return 20;
 		return 50;
-	}
-
-	private static int doseMetadataRank(BankPreviewItem item, ItemSortMetadataCatalog metadataCatalog)
-	{
-		if (roleRank(item, metadataCatalog) != 0)
-		{
-			return 0;
-		}
-		return doseMetadata(item, metadataCatalog).isPresent() ? 0 : 1;
 	}
 
 	private static int foodMetadataRank(BankPreviewItem item, ItemSortMetadataCatalog metadataCatalog)

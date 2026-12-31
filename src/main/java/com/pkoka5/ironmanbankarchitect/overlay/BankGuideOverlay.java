@@ -46,14 +46,6 @@ public final class BankGuideOverlay extends Overlay
 		VarbitID.BANK_TAB_9
 	};
 
-	private static final Color CORRECT_FILL = new Color(75, 190, 95, 50);
-	private static final Color CORRECT_BORDER = new Color(75, 220, 95, 190);
-	private static final Color MISPLACED_FILL = new Color(240, 165, 45, 50);
-	private static final Color MISPLACED_BORDER = new Color(245, 175, 45, 190);
-	private static final Color WRONG_FILL = new Color(220, 70, 70, 50);
-	private static final Color WRONG_BORDER = new Color(230, 80, 80, 190);
-	private static final Color UNKNOWN_FILL = new Color(150, 150, 150, 35);
-	private static final Color UNKNOWN_BORDER = new Color(150, 150, 150, 130);
 	private static final Color MOVE_SOURCE = new Color(255, 205, 60, 240);
 	private static final Color MOVE_TARGET = new Color(90, 200, 255, 240);
 	private static final Color STATUS_BACKGROUND = new Color(0, 0, 0, 205);
@@ -69,8 +61,7 @@ public final class BankGuideOverlay extends Overlay
 	private BankOrganizationPreview cachedPreview;
 	private String cachedLayout;
 	private BankTabPlan cachedTabPlan;
-	private List<BankPreviewItem> cachedPlannedItems;
-	private Map<Integer, Integer> cachedPlannedSlotByItemId;
+	private Set<Integer> plannedIds;
 
 	public BankGuideOverlay(Plugin plugin, Client client, BankGuideController guideController,
 		IronmanBankArchitectConfig config, BankOverlayReservations reservations,
@@ -124,8 +115,10 @@ public final class BankGuideOverlay extends Overlay
 			return quietlyArmed ? null : blocked(graphics, gridBounds,
 				"Open the vanilla All items tab for item-order guidance.");
 		}
-		RearrangeMode rearrangeMode = client.getVarbitValue(VarbitID.BANK_INSERTMODE) == SWAP_MODE
-			? RearrangeMode.SWAP : RearrangeMode.INSERT;
+		int mode = client.getVarbitValue(VarbitID.BANK_INSERTMODE);
+		if (mode != SWAP_MODE && mode != 1)
+			return quietlyArmed ? null : blocked(graphics, gridBounds, "Waiting for Swap or Insert mode.");
+		RearrangeMode rearrangeMode = mode == SWAP_MODE ? RearrangeMode.SWAP : RearrangeMode.INSERT;
 		if (isFilteredBankView())
 		{
 			return quietlyArmed ? null : blocked(graphics, gridBounds,
@@ -141,29 +134,15 @@ public final class BankGuideOverlay extends Overlay
 		int[] tabCounts = readBankTabCounts();
 
 		refreshPlanCache(preview);
-		List<BankPreviewItem> plannedItems = cachedPlannedItems;
-		int[] actualItemIds = readCanonicalBankItemIds(canonicalItemIdCache);
-		List<BankSlotWidget> bankSlots = collectBankSlots(bankItems, actualItemIds.length,
-			canonicalItemIdCache);
-		int[] sectionRange = null;
-		if (currentBankTab == ALL_ITEMS_TAB)
-		{
-			if (!viewMatchesLogicalBank(bankSlots, actualItemIds))
-			{
-				return quietlyArmed ? null : blocked(graphics, gridBounds, viewSyncMessage(false),
-					guideController.getGuideProgressPercent());
-			}
-		}
-		else
-		{
-			sectionRange = sectionRangeForTab(tabCounts, currentBankTab);
-			if (sectionRange == null
-				|| !viewMatchesSection(bankSlots, actualItemIds, sectionRange[0], sectionRange[1]))
-			{
-				return quietlyArmed ? null : blocked(graphics, gridBounds, viewSyncMessage(true),
-					guideController.getGuideProgressPercent());
-			}
-		}
+		int[] actualItemIds = readCanonicalBankItemIds();
+		List<BankSlotWidget> bankSlots = collectBankSlots(bankItems, actualItemIds.length);
+		boolean numbered = currentBankTab != ALL_ITEMS_TAB;
+		int[] sectionRange = numbered ? sectionRangeForTab(tabCounts, currentBankTab) : null;
+		boolean synced = numbered
+			? sectionRange != null && viewMatchesSection(bankSlots, actualItemIds, sectionRange[0], sectionRange[1])
+			: viewMatchesLogicalBank(bankSlots, actualItemIds);
+		if (!synced) return quietlyArmed ? null : blocked(graphics, gridBounds,
+			viewSyncMessage(numbered), guideController.getGuideProgressPercent());
 
 		Map<Integer, BankSlotWidget> allByLogicalSlot = new HashMap<>();
 		Map<Integer, BankSlotWidget> visibleByLogicalSlot = new HashMap<>();
@@ -176,17 +155,8 @@ public final class BankGuideOverlay extends Overlay
 			}
 		}
 		boolean suggestNextMove = config.suggestNextMove();
-		TabRouteAdvisor.Assessment assessment;
-		if (suggestNextMove)
-		{
-			assessment = tabRouteSession.assess(actualItemIds, cachedTabPlan, tabCounts,
-				client.getTickCount(), currentBankTab, rearrangeMode);
-		}
-		else
-		{
-			assessment = TabRouteAdvisor.assess(actualItemIds, cachedTabPlan, tabCounts,
-				currentBankTab, rearrangeMode);
-		}
+		TabRouteAdvisor.Assessment assessment = tabRouteSession.assess(actualItemIds, cachedTabPlan,
+			tabCounts, client.getTickCount(), currentBankTab, rearrangeMode, suggestNextMove);
 		if (assessment.getStatus() != TabRouteAdvisor.Status.READY
 			&& assessment.getStatus() != TabRouteAdvisor.Status.COMPLETE)
 		{
@@ -197,48 +167,25 @@ public final class BankGuideOverlay extends Overlay
 				// than an advised move. Do not let transition verification
 				// reinterpret that bank change as an unexpected drag.
 				tabRouteSession.reset();
-				List<String> names = duplicateItemNames(assessment.getDuplicateItemIds());
-				Set<Integer> actualDuplicateItemIds = duplicateIds(actualItemIds);
-				Set<Integer> duplicatePlaceholderSlots = duplicatePlaceholderSlots(
-					actualItemIds, actualDuplicateItemIds);
-				Set<Integer> duplicatePlaceholderItemIds = new HashSet<>();
-				for (int slot : duplicatePlaceholderSlots)
+				List<Integer> duplicates = assessment.getDuplicateItemIds();
+				Set<Integer> slots = duplicatePlaceholderSlots(actualItemIds, new HashSet<>(duplicates));
+				blockedMessage = duplicateItemsMessage(duplicateItemNames(duplicates));
+				if (!slots.isEmpty())
 				{
-					duplicatePlaceholderItemIds.add(actualItemIds[slot]);
-				}
-				List<Integer> duplicatePlaceholderIds = new ArrayList<>();
-				for (int itemId : assessment.getDuplicateItemIds())
-				{
-					if (duplicatePlaceholderItemIds.contains(itemId))
+					Set<Integer> ids = new HashSet<>();
+					for (int slot : slots) ids.add(actualItemIds[slot]);
+					List<Integer> ordered = new ArrayList<>(duplicates);
+					ordered.retainAll(ids);
+					List<String> names = duplicateItemNames(ordered);
+					if (numbered) blockedMessage = duplicateItemsOpenAllMessage(names);
+					else
 					{
-						duplicatePlaceholderIds.add(itemId);
+						List<BankSlotWidget> highlighted = new ArrayList<>();
+						for (BankSlotWidget slot : bankSlots)
+							if (slots.contains(slot.logicalSlot)) highlighted.add(slot);
+						if (!highlighted.isEmpty()) return blockedDuplicatePlaceholders(graphics, gridBounds,
+							duplicatePlaceholderRecoveryMessage(names), highlighted);
 					}
-				}
-				if (currentBankTab != ALL_ITEMS_TAB)
-				{
-					blockedMessage = duplicatePlaceholderSlots.isEmpty()
-						? duplicateItemsMessage(names)
-						: duplicateItemsOpenAllMessage(
-							duplicateItemNames(duplicatePlaceholderIds));
-				}
-				else
-				{
-					List<BankSlotWidget> duplicatePlaceholders = new ArrayList<>();
-					for (BankSlotWidget slot : bankSlots)
-					{
-						if (duplicatePlaceholderSlots.contains(slot.logicalSlot))
-						{
-							duplicatePlaceholders.add(slot);
-						}
-					}
-					if (!duplicatePlaceholders.isEmpty())
-					{
-						return blockedDuplicatePlaceholders(graphics, gridBounds,
-							duplicatePlaceholderRecoveryMessage(
-								duplicateItemNames(duplicatePlaceholderIds)),
-							duplicatePlaceholders);
-					}
-					blockedMessage = duplicateItemsMessage(names);
 				}
 			}
 			return blocked(graphics, gridBounds, blockedMessage,
@@ -253,6 +200,15 @@ public final class BankGuideOverlay extends Overlay
 			return quietlyArmed ? null : blocked(graphics, gridBounds,
 				"Nothing left to sort in this tab right now.\nOpen the All items tab to continue guidance.",
 				assessment.getProgress().getPercent());
+		}
+		TabRouteAdvisor.Progress progress = assessment.getProgress();
+		if (suggestNextMove && move != null && progress.getPhase() == Phase.SORTING
+			&& config.autoRearrange() && rearrangeMode.shouldSwitch(progress.getRemainingDragsEstimate(),
+				progress.getOtherModeDragsEstimate(), config.preferredRearrangeMode()))
+		{
+			String target = rearrangeMode == RearrangeMode.SWAP ? "Insert" : "Swap";
+			return blocked(graphics, gridBounds, "Switch to " + target + " mode to continue sorting.",
+				progress.getPercent());
 		}
 		boolean tabTargetMove = suggestNextMove
 			&& move != null && isTabTargetMove(move.getType());
@@ -270,7 +226,6 @@ public final class BankGuideOverlay extends Overlay
 			allByLogicalSlot, gridBounds, rearrangeMode, draggingSource);
 		String hudText = tabHudText(assessment, suggestNextMove, rearrangeMode);
 		guideController.publishGuideProgress(guideText, assessment.getProgress().getPercent());
-		Map<Integer, Integer> plannedSlotByItemId = cachedPlannedSlotByItemId;
 		// A complete blueprint keeps drawing, all green: the player asked to see
 		// the finished result confirmed rather than have the colours vanish, and
 		// switches the guide off by hand once they have looked at it. Hiding the
@@ -279,10 +234,6 @@ public final class BankGuideOverlay extends Overlay
 		// of place.
 		boolean showFinalValidation = assessment.getProgress().getPhase() == Phase.SORTING
 			|| assessment.getStatus() == TabRouteAdvisor.Status.COMPLETE;
-		if (showFinalValidation)
-		{
-			plannedItems = cachedTabPlan.effectiveItems(actualItemIds, tabCounts);
-		}
 
 		Graphics2D bankGraphics = (Graphics2D) graphics.create();
 		try
@@ -292,13 +243,14 @@ public final class BankGuideOverlay extends Overlay
 			bankGraphics.setStroke(new BasicStroke(1f));
 			if (showFinalValidation)
 			{
+				List<BankPreviewItem> plannedItems = cachedTabPlan.effectiveItems(actualItemIds, tabCounts);
 				for (BankSlotWidget slot : bankSlots)
 				{
 					if (!gridBounds.intersects(slot.bounds))
 					{
 						continue;
 					}
-					SlotValidationState state = stateFor(plannedItems, plannedSlotByItemId,
+					SlotValidationState state = stateFor(plannedItems, plannedIds,
 						slot.logicalSlot, slot.itemId);
 					if (!drawsValidation(state, config.hideSortedHighlights() || quietlyArmed))
 					{
@@ -521,8 +473,7 @@ public final class BankGuideOverlay extends Overlay
 		cachedPreview = preview;
 		cachedLayout = layout;
 		cachedTabPlan = BankTabPlan.fromPreview(preview, BankLayoutPlan.parse(preview.getPreset(), layout));
-		cachedPlannedItems = cachedTabPlan.getFlattenedItems();
-		cachedPlannedSlotByItemId = plannedSlotByItemId(cachedPlannedItems);
+		plannedIds = plannedIds(cachedTabPlan.getFlattenedItems());
 		tabRouteSession.reset();
 	}
 
@@ -554,7 +505,7 @@ public final class BankGuideOverlay extends Overlay
 		return fillers;
 	}
 
-	private int[] readCanonicalBankItemIds(Map<Integer, Integer> canonicalItemIds)
+	private int[] readCanonicalBankItemIds()
 	{
 		ItemContainer bank = client.getItemContainer(InventoryID.BANK);
 		if (bank == null)
@@ -573,7 +524,7 @@ public final class BankGuideOverlay extends Overlay
 			{
 				continue;
 			}
-			itemIds[slot] = canonicalItemId(item.getId(), canonicalItemIds);
+			itemIds[slot] = canonicalItemId(item.getId());
 			if (itemIds[slot] > 0)
 			{
 				lastOccupiedSlot = slot;
@@ -583,17 +534,16 @@ public final class BankGuideOverlay extends Overlay
 		return lastOccupiedSlot < 0 ? new int[0] : Arrays.copyOf(itemIds, lastOccupiedSlot + 1);
 	}
 
-	private int canonicalItemId(int itemId, Map<Integer, Integer> canonicalItemIds)
+	private int canonicalItemId(int itemId)
 	{
-		return canonicalItemIds.computeIfAbsent(itemId, id -> BankItemIds.canonical(client, id));
+		return canonicalItemIdCache.computeIfAbsent(itemId, id -> BankItemIds.canonical(client, id));
 	}
 	static int canonicalItemId(int itemId, int placeholderTemplateId, int placeholderItemId)
 	{
 		return BankItemIds.canonical(itemId, placeholderTemplateId, placeholderItemId);
 	}
 
-	private List<BankSlotWidget> collectBankSlots(Widget container, int logicalSlotLimit,
-		Map<Integer, Integer> canonicalItemIds)
+	private List<BankSlotWidget> collectBankSlots(Widget container, int logicalSlotLimit)
 	{
 		List<BankSlotWidget> candidates = new ArrayList<>();
 		Widget[] children = container.getChildren();
@@ -601,18 +551,7 @@ public final class BankGuideOverlay extends Overlay
 		{
 			children = container.getDynamicChildren();
 		}
-		addBankSlots(children, logicalSlotLimit, canonicalItemIds, candidates);
-		candidates.sort(Comparator.comparingInt(slot -> slot.logicalSlot));
-		return candidates;
-	}
-
-	private void addBankSlots(Widget[] children, int logicalSlotLimit,
-		Map<Integer, Integer> canonicalItemIds, List<BankSlotWidget> candidates)
-	{
-		if (children == null)
-		{
-			return;
-		}
+		if (children == null) return candidates;
 		for (Widget child : children)
 		{
 			if (child == null || child.isHidden() || child.getIndex() < 0
@@ -625,12 +564,14 @@ public final class BankGuideOverlay extends Overlay
 			{
 				continue;
 			}
-			int itemId = canonicalItemId(child.getItemId(), canonicalItemIds);
+			int itemId = canonicalItemId(child.getItemId());
 			if (itemId > 0)
 			{
 				candidates.add(new BankSlotWidget(child.getIndex(), bounds, itemId));
 			}
 		}
+		candidates.sort(Comparator.comparingInt(slot -> slot.logicalSlot));
+		return candidates;
 	}
 
 	private static boolean viewMatchesLogicalBank(List<BankSlotWidget> bankSlots, int[] actualItemIds)
@@ -639,28 +580,21 @@ public final class BankGuideOverlay extends Overlay
 			: viewMatchesSection(bankSlots, actualItemIds, 0, actualItemIds.length);
 	}
 
-	private static Map<Integer, Integer> plannedSlotByItemId(List<BankPreviewItem> plannedItems)
+	static Set<Integer> plannedIds(List<BankPreviewItem> items)
 	{
-		Map<Integer, Integer> slots = new HashMap<>();
-		for (int slot = 0; slot < plannedItems.size(); slot++)
-		{
-			int itemId = plannedItems.get(slot).getItemId();
-			if (itemId > 0)
-			{
-				slots.put(itemId, slot);
-			}
-		}
-		return slots;
+		Set<Integer> ids = new HashSet<>();
+		for (BankPreviewItem item : items) if (item.getItemId() > 0) ids.add(item.getItemId());
+		return ids;
 	}
 
 	static SlotValidationState stateFor(BankOrganizationPreview preview, int physicalSlotIndex, int actualItemId)
 	{
 		List<BankPreviewItem> planned = BankTabPlan.fromPreview(preview).getFlattenedItems();
-		return stateFor(planned, plannedSlotByItemId(planned), physicalSlotIndex, actualItemId);
+		return stateFor(planned, plannedIds(planned), physicalSlotIndex, actualItemId);
 	}
 
-	private static SlotValidationState stateFor(List<BankPreviewItem> plannedItems,
-		Map<Integer, Integer> plannedSlotByItemId, int physicalSlotIndex, int actualItemId)
+	static SlotValidationState stateFor(List<BankPreviewItem> plannedItems,
+		Set<Integer> plannedIds, int physicalSlotIndex, int actualItemId)
 	{
 		if (physicalSlotIndex < 0 || physicalSlotIndex >= plannedItems.size()
 			|| plannedItems.get(physicalSlotIndex).getItemId() <= 0)
@@ -676,7 +610,7 @@ public final class BankGuideOverlay extends Overlay
 		{
 			return SlotValidationState.WRONG;
 		}
-		return plannedSlotByItemId.containsKey(actualItemId)
+		return plannedIds.contains(actualItemId)
 			? SlotValidationState.MISPLACED : SlotValidationState.WRONG;
 	}
 
@@ -807,52 +741,39 @@ public final class BankGuideOverlay extends Overlay
 		}
 
 		Move move = assessment.getMove().get();
+		String name = move.getDisplayName(), category = move.getCategoryName();
+		int source = move.getSourceTab() + 1, target = move.getTargetTab() + 1;
 		String instruction;
-			switch (move.getType())
+		switch (move.getType())
 		{
 			case REORDER_TAB:
-				instruction = "Drag the whole tab header from bank position " + (move.getSourceTab() + 1)
-					+ " onto position " + (move.getTargetTab() + 1) + ". Its items stay together.";
+				instruction = "Drag the whole tab header from bank position " + source
+					+ " onto position " + target + ". Its items stay together.";
 				break;
 			case COLLAPSE_TAB:
-				instruction = "Right-click bank tab position " + (move.getTargetTab() + 1)
+				instruction = "Right-click bank tab position " + target
 					+ " (Main is position 1) and choose Collapse tab.";
 				break;
 			case DRAG_TO_NEW_TAB:
-				instruction = "Drag " + move.getDisplayName() + " from Main to + to create "
-					+ "blueprint tab " + move.getBlueprintTabNumber() + " ("
-					+ move.getCategoryName() + ") at bank position "
-					+ (move.getTargetTab() + 1) + ".";
+				instruction = "Drag " + name + " from Main to + to create blueprint tab "
+					+ move.getBlueprintTabNumber() + " (" + category + ") at bank position " + target + ".";
 				break;
 			case DISTRIBUTE_TO_TAB:
-				instruction = "Drag " + move.getDisplayName() + " from Main to blueprint tab "
-					+ move.getBlueprintTabNumber() + " (" + move.getCategoryName()
-					+ ", bank position " + (move.getTargetTab() + 1)
-					+ "). Main is processed from top to bottom.";
-				break;
 			case TRANSFER_TO_TAB:
-				instruction = "Recovery: drag misplaced " + move.getDisplayName()
-					+ " from bank position " + (move.getSourceTab() + 1)
-					+ " to blueprint tab " + move.getBlueprintTabNumber() + " ("
-					+ move.getCategoryName() + ", bank position "
-					+ (move.getTargetTab() + 1) + ").";
-				break;
 			case RETURN_TO_MAIN:
-				instruction = "Recovery: drag misplaced " + move.getDisplayName()
-					+ " from bank position " + (move.getSourceTab() + 1)
-					+ " onto the infinity (All items) icon to return it to Main.";
+				boolean distribute = move.getType() == MoveType.DISTRIBUTE_TO_TAB;
+				instruction = distribute ? "Drag " + name + " from Main"
+					: "Recovery: drag misplaced " + name + " from bank position " + source;
+				instruction += move.getType() == MoveType.RETURN_TO_MAIN
+					? " onto the infinity (All items) icon to return it to Main."
+					: " to blueprint tab " + move.getBlueprintTabNumber() + " (" + category + ", bank position " + target + ").";
+				if (distribute) instruction += " Main is processed from top to bottom.";
 				break;
-			case INSERT_SECTION:
-				instruction = "Sort " + sectionLabel(move) + " (" + move.getCategoryName()
-					+ "): drag the highlighted MOVE item " + move.getDisplayName()
-					+ " onto the DROP slot. Everything in between shifts one place.";
-				break;
-			case SWAP_SECTION:
 			default:
-				instruction = "Sort " + sectionLabel(move) + " (" + move.getCategoryName()
-					+ "): swap the highlighted FROM item to TO: "
-					+ move.getDisplayName() + ".";
-				break;
+				instruction = "Sort " + sectionLabel(move) + " (" + category + "): "
+					+ (move.getType() == MoveType.INSERT_SECTION
+						? "drag the highlighted MOVE item " + name + " onto the DROP slot. Everything in between shifts one place."
+						: "swap the highlighted FROM item to TO: " + name + ".");
 		}
 		int highlightedSlot = draggingSource ? move.getToSlot() : move.getFromSlot();
 		if (highlightedSlot >= 0 && !visibleSlots.contains(highlightedSlot))
@@ -874,7 +795,7 @@ public final class BankGuideOverlay extends Overlay
 		return dragged != null && dragged.getId() == InterfaceID.Bankmain.ITEMS
 			&& dragged.getIndex() == move.getFromSlot()
 			&& dragged.getItemId() > 0
-			&& canonicalItemId(dragged.getItemId(), canonicalItemIdCache) == move.getItemId();
+			&& canonicalItemId(dragged.getItemId()) == move.getItemId();
 	}
 
 	private static String sectionLabel(Move move)
@@ -883,34 +804,15 @@ public final class BankGuideOverlay extends Overlay
 			? "Main" : "blueprint tab " + move.getBlueprintTabNumber();
 	}
 
+	private static final Map<Phase, String> PHASE_LABELS = Map.of(
+		Phase.REORDERING, "Reordering whole tabs", Phase.RECOVERING, "Recovering misplaced items",
+		Phase.REPAIRING, "Repairing tab buckets", Phase.CREATING, "Creating tabs",
+		Phase.DISTRIBUTING, "Distributing Main top-to-bottom", Phase.SORTING, "Sorting inside each tab",
+		Phase.COMPLETE, "Blueprint complete");
+
 	private static String progressText(TabRouteAdvisor.Progress progress, RearrangeMode mode)
 	{
-		String phase;
-		switch (progress.getPhase())
-		{
-			case REORDERING:
-				phase = "Reordering whole tabs";
-				break;
-			case RECOVERING:
-				phase = "Recovering misplaced items";
-				break;
-			case REPAIRING:
-				phase = "Repairing tab buckets";
-				break;
-			case CREATING:
-				phase = "Creating tabs";
-				break;
-			case DISTRIBUTING:
-				phase = "Distributing Main top-to-bottom";
-				break;
-			case SORTING:
-				phase = "Sorting inside each tab";
-				break;
-			case COMPLETE:
-			default:
-				phase = "Blueprint complete";
-				break;
-		}
+		String phase = PHASE_LABELS.get(progress.getPhase());
 		String text = phase + ": " + progress.getPercent() + "% ("
 			+ progress.getCompleted() + "/" + progress.getTotal() + ").";
 		if (progress.getPhase() != Phase.SORTING)
@@ -938,57 +840,36 @@ public final class BankGuideOverlay extends Overlay
 		{
 			return "BLUEPRINT COMPLETE\nMain + tabs 2-10 are sorted";
 		}
+		TabRouteAdvisor.Progress state = assessment.getProgress();
+		String progress = state.getPhase().name() + "  " + state.getPercent() + "%";
+		if (!suggestNextMove) return progress + "\nHighlights disabled in settings";
 		Move move = assessment.getMove().orElse(null);
-		if (!suggestNextMove)
-		{
-			return assessment.getProgress().getPhase().name() + "  "
-				+ assessment.getProgress().getPercent() + "%\nHighlights disabled in settings";
-		}
-		if (move == null)
-		{
-			return progressText(assessment.getProgress(), mode);
-		}
-		String progress = assessment.getProgress().getPhase().name() + "  "
-			+ assessment.getProgress().getPercent() + "%";
-		if (assessment.getProgress().getPhase() == Phase.SORTING)
-		{
+		if (move == null) return progressText(state, mode);
+		if (state.getPhase() == Phase.SORTING)
 			progress += (mode == RearrangeMode.INSERT ? "  INSERTS LEFT " : "  SWAPS LEFT ~")
-				+ assessment.getProgress().getRemainingDragsEstimate();
-		}
-			switch (move.getType())
+				+ state.getRemainingDragsEstimate();
+		int source = move.getSourceTab() + 1, target = move.getTargetTab() + 1;
+		int tab = move.getBlueprintTabNumber();
+		String name = move.getDisplayName();
+		switch (move.getType())
 		{
 			case REORDER_TAB:
-				return "REORDER TABS\nFROM POS " + (move.getSourceTab() + 1)
-					+ " -> POS " + (move.getTargetTab() + 1) + "\nDrag the whole tab";
+				return "REORDER TABS\nFROM POS " + source + " -> POS " + target + "\nDrag the whole tab";
 			case COLLAPSE_TAB:
-				return progress + "\nTAB POSITION " + (move.getTargetTab() + 1)
-					+ ": RIGHT-CLICK\nChoose Collapse tab";
+				return progress + "\nTAB POSITION " + target + ": RIGHT-CLICK\nChoose Collapse tab";
 			case DRAG_TO_NEW_TAB:
-				return progress + "\nFROM: " + move.getDisplayName()
-					+ "\nTO + : NEW BP TAB " + move.getBlueprintTabNumber();
+				return progress + "\nFROM: " + name + "\nTO + : NEW BP TAB " + tab;
 			case DISTRIBUTE_TO_TAB:
-				return progress + "\nFROM: " + move.getDisplayName() + "\nTO BP TAB "
-					+ move.getBlueprintTabNumber() + " / POS " + (move.getTargetTab() + 1);
 			case TRANSFER_TO_TAB:
-				return "RECOVERY\nFROM: " + move.getDisplayName() + " / POS "
-					+ (move.getSourceTab() + 1) + "\nTO BP TAB "
-					+ move.getBlueprintTabNumber() + " / POS " + (move.getTargetTab() + 1);
 			case RETURN_TO_MAIN:
-				return "RECOVERY\nFROM: " + move.getDisplayName() + " / POS "
-					+ (move.getSourceTab() + 1) + "\nTO INFINITY -> MAIN";
-			case INSERT_SECTION:
-				return progress + "  SORT " + hudSectionLabel(move)
-					+ "\nMOVE -> DROP\n" + move.getDisplayName();
-			case SWAP_SECTION:
+				String from = move.getType() == MoveType.DISTRIBUTE_TO_TAB ? progress + "\nFROM: " + name
+					: "RECOVERY\nFROM: " + name + " / POS " + source;
+				return from + (move.getType() == MoveType.RETURN_TO_MAIN
+					? "\nTO INFINITY -> MAIN" : "\nTO BP TAB " + tab + " / POS " + target);
 			default:
-				return progress + "  SORT " + hudSectionLabel(move)
-					+ "\nFROM -> TO\n" + move.getDisplayName();
+				return progress + "  SORT " + (target == 1 ? "MAIN" : "TAB " + tab)
+					+ (move.getType() == MoveType.INSERT_SECTION ? "\nMOVE -> DROP\n" : "\nFROM -> TO\n") + name;
 		}
-	}
-
-	private static String hudSectionLabel(Move move)
-	{
-		return move.getTargetTab() == 0 ? "MAIN" : "TAB " + move.getBlueprintTabNumber();
 	}
 
 	static boolean isTabTargetMove(MoveType type)
@@ -1076,7 +957,7 @@ public final class BankGuideOverlay extends Overlay
 			{
 				if (isFullyVisible(viewportBounds, placeholder.bounds))
 				{
-					drawMoveCell(bankGraphics, placeholder.bounds, WRONG_BORDER, "RELEASE");
+					drawMoveCell(bankGraphics, placeholder.bounds, SlotValidationState.WRONG.border, "RELEASE");
 				}
 				else if (firstOffscreen == null)
 				{
@@ -1088,7 +969,7 @@ public final class BankGuideOverlay extends Overlay
 				int edgeY = edgeY(firstOffscreen, viewportBounds);
 				int edgeX = edgeX(firstOffscreen,
 					viewportBounds.x + viewportBounds.width / 2, viewportBounds);
-				drawEdgeBadge(bankGraphics, edgeX, edgeY, WRONG_BORDER,
+				drawEdgeBadge(bankGraphics, edgeX, edgeY, SlotValidationState.WRONG.border,
 					"RELEASE", edgeY <= viewportBounds.y + 14, viewportBounds);
 			}
 		}
@@ -1346,28 +1227,20 @@ public final class BankGuideOverlay extends Overlay
 				candidates.add(new Rectangle(rightX, belowY, width, height));
 			}
 		}
-		candidates.add(new Rectangle(gridBounds.x + gridBounds.width - width - 4,
-			gridBounds.y + 4, width, height));
-		candidates.add(new Rectangle(gridBounds.x + 4, gridBounds.y + 4, width, height));
-		candidates.add(new Rectangle(gridBounds.x + gridBounds.width - width - 4,
-			gridBounds.y + gridBounds.height - height - 4, width, height));
-		candidates.add(new Rectangle(gridBounds.x + 4,
-			gridBounds.y + gridBounds.height - height - 4, width, height));
+		for (int y : new int[]{gridBounds.y + 4, gridBounds.y + gridBounds.height - height - 4})
+		{
+			candidates.add(new Rectangle(gridBounds.x + gridBounds.width - width - 4, y, width, height));
+			candidates.add(new Rectangle(gridBounds.x + 4, y, width, height));
+		}
 
+		Rectangle fallback = null;
 		for (Rectangle candidate : candidates)
 		{
-			if (canvas.contains(candidate) && !intersectsAny(candidate, avoid))
-			{
-				return candidate;
-			}
+			if (!canvas.contains(candidate)) continue;
+			if (!intersectsAny(candidate, avoid)) return candidate;
+			if (fallback == null) fallback = candidate;
 		}
-		for (Rectangle candidate : candidates)
-		{
-			if (canvas.contains(candidate))
-			{
-				return candidate;
-			}
-		}
+		if (fallback != null) return fallback;
 		return new Rectangle(gridBounds.x + 4, gridBounds.y + 4,
 			Math.min(width, Math.max(1, gridBounds.width - 8)),
 			Math.min(height, Math.max(1, gridBounds.height - 8)));
@@ -1422,38 +1295,8 @@ public final class BankGuideOverlay extends Overlay
 		return !hideSortedHighlights || state != SlotValidationState.CORRECT;
 	}
 
-	static Color fillFor(SlotValidationState state)
-	{
-		switch (state)
-		{
-			case CORRECT:
-				return CORRECT_FILL;
-			case MISPLACED:
-				return MISPLACED_FILL;
-			case WRONG:
-				return WRONG_FILL;
-			case UNKNOWN:
-			default:
-				return UNKNOWN_FILL;
-		}
-	}
-
-	static Color borderFor(SlotValidationState state)
-	{
-		switch (state)
-		{
-			case CORRECT:
-				return CORRECT_BORDER;
-			case MISPLACED:
-				return MISPLACED_BORDER;
-			case WRONG:
-				return WRONG_BORDER;
-			case UNKNOWN:
-			default:
-				return UNKNOWN_BORDER;
-		}
-	}
-
+	static Color fillFor(SlotValidationState state) { return state.fill; }
+	static Color borderFor(SlotValidationState state) { return state.border; }
 
 	private static int centerX(Rectangle bounds)
 	{
@@ -1467,10 +1310,17 @@ public final class BankGuideOverlay extends Overlay
 
 	enum SlotValidationState
 	{
-		CORRECT,
-		MISPLACED,
-		WRONG,
-		UNKNOWN
+		CORRECT(new Color(75, 190, 95, 50), new Color(75, 220, 95, 190)),
+		MISPLACED(new Color(240, 165, 45, 50), new Color(245, 175, 45, 190)),
+		WRONG(new Color(220, 70, 70, 50), new Color(230, 80, 80, 190)),
+		UNKNOWN(new Color(150, 150, 150, 35), new Color(150, 150, 150, 130));
+
+		final Color fill, border;
+		SlotValidationState(Color fill, Color border)
+		{
+			this.fill = fill;
+			this.border = border;
+		}
 	}
 
 	private static final class BankSlotWidget

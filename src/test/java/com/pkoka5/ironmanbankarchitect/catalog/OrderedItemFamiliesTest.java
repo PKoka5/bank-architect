@@ -36,7 +36,8 @@ public class OrderedItemFamiliesTest
 		// Reviewed October 25: expanded Void membership checked separately; other families retain order.
 		assertOriginal("gear", 0, 77, "dd5476807c7e7ede8e685663ffcb6530e821c343572e55dbc9a7577b1adccba7");
 		// Reviewed October 25: primary skill membership, outfit associations and container states.
-		assertOriginal("tool", 0, 36, "fdd4fe37dc9e435af95bb3fd4688640a24451adfb3265e516cc6950e26bcb182");
+		// Reviewed December 7: Amy's saw (off-hand) 29774 follows Amy's saw in tool.construction; nothing else moves.
+		assertOriginal("tool", 0, 36, "b14203e22859e7a56739b4ee6bd90f7b24ee66ae396e5dc84ea38e0146c6629b");
 		assertOriginal("resource", 0, 40, "8a8d2e0b5c704af9e462c61d3ee6d746d6de004db25ef573e82467d6e7b93a57");
 	}
 

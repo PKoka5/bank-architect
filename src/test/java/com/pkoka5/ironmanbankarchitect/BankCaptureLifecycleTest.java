@@ -51,7 +51,7 @@ public class BankCaptureLifecycleTest
 	{
 		Fixture fixture = new Fixture();
 		fixture.model.selectPresetChoice("Ironman");
-		fixture.model.saveItemOrder(0, Arrays.asList(1755, 995, 2347), fixture.preview,
+		fixture.model.saveItemOrder(0, Arrays.asList(1755, 995, 2347), false, fixture.preview,
 			fixture.model.editingContext(), fixture.result::set);
 		fixture.complete();
 		assertEquals(Boolean.TRUE, fixture.result.get());
@@ -65,6 +65,29 @@ public class BankCaptureLifecycleTest
 		assertEquals(saved, fixture.model.options().itemOrders().serialize());
 		assertEquals(Arrays.asList(1755, 995, 2347), ids(fixture.model.options().itemOrders()
 			.apply(fixture.preview, fixture.model.plan()), 0));
+	}
+
+	@Test
+	public void resettingOrderOnlyKeepsMovedItemDestinationsUntilReleased() throws Exception
+	{
+		Fixture fixture = new Fixture();
+		BlueprintOrderProfiles profiles = fixture.orders();
+		profiles.put("Saved setup", profiles.forProfile("Saved setup").withDestinations(Collections.singletonMap("1755#0",
+			new BlueprintItemOrders.Destination(0, "tools", "frequently-used"))));
+		fixture.values.put("blueprintOrdersByProfile", profiles.serialize());
+		fixture.model.saveItemOrder(0, Collections.emptyList(), false, fixture.preview,
+			fixture.model.editingContext(), fixture.result::set);
+		fixture.complete();
+		assertEquals(Boolean.TRUE, fixture.result.get());
+		BlueprintItemOrders kept = fixture.orders().forProfile("Saved setup");
+		assertFalse(kept.hasTab(0));
+		assertEquals("frequently-used", kept.destinations().get("1755#0").tag);
+		fixture.result.set(null);
+		fixture.model.saveItemOrder(0, Collections.emptyList(), true, fixture.preview,
+			fixture.model.editingContext(), fixture.result::set);
+		fixture.complete();
+		assertEquals(Boolean.TRUE, fixture.result.get());
+		assertTrue(fixture.orders().forProfile("Saved setup").destinations().isEmpty());
 	}
 
 	@Test

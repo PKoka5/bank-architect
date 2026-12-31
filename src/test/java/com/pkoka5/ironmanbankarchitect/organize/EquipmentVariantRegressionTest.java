@@ -58,6 +58,20 @@ public class EquipmentVariantRegressionTest
 		}
 	}
 
+	@Test public void imbuedAncientCapesBeatRegularGodCapesUnlessBroken()
+	{
+		GearStats regular = new GearStats(GearSlot.CAPE,0,0,0,10,0,0,0,0,1,1,2,10,0,0,0);
+		GearStats imbued = new GearStats(GearSlot.CAPE,0,0,0,15,0,0,0,0,3,3,3,15,0,20,0);
+		for (int id : new int[]{34625,34633,34637})
+		{
+			List<Integer> expected = Collections.singletonList(id);
+			assertEquals(expected,column(select(items(2412,id),Collections.emptyMap()),2));
+			assertEquals(expected,column(select(items(2412,id),Map.of(2412,regular,id,imbued)),2));
+		}
+		for (int id : new int[]{34629,34635})
+			assertEquals(Collections.singletonList(2412),column(select(items(id,2412),Collections.emptyMap()),2));
+	}
+
 	@Test public void colouredCrossbowBeatsBudgetBowAndKeepsItsWard()
 	{
 		for (int weapon : new int[]{25916,25918})

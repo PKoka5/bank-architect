@@ -16,6 +16,34 @@ import static org.junit.Assert.*;
 
 public class CustomPresetsTest
 {
+	@Test public void autoGuidePreferencesLeaveAnEditorDraftValid() throws Exception
+	{
+		Fixture fixture = new Fixture(new LinkedHashMap<>());
+		String context = fixture.model.editingContext();
+		fixture.configChanged("autoRearrange", "false", "true");
+		fixture.configChanged("preferredRearrangeMode", "SWAP", "INSERT");
+		assertEquals(context, fixture.model.editingContext());
+	}
+
+	@Test public void importingIntoANewProfilePreservesBothOrdersAcrossRestart() throws Exception
+	{
+		Fixture fixture = new Fixture(new LinkedHashMap<>());
+		fixture.model.saveProfile("Mine", fixture.model.plan());
+		fixture.storeOrders("v1|0:995");
+		String saved = "v2|2:4151,11840|c:4151#0:2:gear:gear|c:11840#0:2:gear:gear";
+		String text = BankLayoutShareCode.encode("Mine", fixture.model.plan().withCurrentOrder(2,true),
+			fixture.model.preset(), BlueprintItemOrders.parse(saved));
+		BankLayoutShareCode code = BankLayoutShareCode.decode(text).get();
+		String name = BankLayoutProfiles.freeName(code.getName(), fixture.model.profileNames());
+		fixture.model.saveProfile(name, BankLayoutPlan.parse(fixture.model.preset(), code.getPlan()),
+			code.getItemOrders().get());
+		Fixture restarted = new Fixture(fixture.values);
+		assertEquals("Mine 2", restarted.model.matchingProfile());
+		assertTrue(restarted.model.plan().keepsCurrentOrder(2));
+		assertEquals(saved, restarted.model.options().itemOrders().serialize());
+		assertEquals("v1|0:995", restarted.storedOrders("Mine").serialize());
+	}
+
 	@Test public void changingLayoutForksOnceAndBuiltinAlwaysRestoresItsOriginalPlan() throws Exception
 	{
 		Fixture fixture = new Fixture(new LinkedHashMap<>());
@@ -148,6 +176,43 @@ public class CustomPresetsTest
 		Map<String, String> before = new LinkedHashMap<>(fixture.values);
 		fixture.model.saveProfile("Another", fixture.model.plan().withTagAt("food", 8));
 		assertEquals(before, fixture.values);
+	}
+
+	@Test public void oppositePotionChoicesSurviveProfileSwitchesAndRestart() throws Exception
+	{
+		Fixture fixture = new Fixture(new LinkedHashMap<>());
+		field(fixture.plugin, "guideController", new BankGuideController());
+		fixture.model.selectPresetChoice("Ironman");
+		fixture.configChanged("potionDoses", "GRAB_AREA", "BY_FAMILY");
+		String iron = fixture.model.selectedPresetChoice();
+		fixture.model.selectPresetChoice("Main");
+		fixture.configChanged("potionDoses", "BY_FAMILY", "GRAB_AREA");
+		String main = fixture.model.selectedPresetChoice();
+		Fixture restarted = new Fixture(fixture.values);
+		assertEquals(main, restarted.model.selectedPresetChoice());
+		assertEquals(PotionDoseOrder.GRAB_AREA, restarted.model.options().potionDoses());
+		restarted.model.selectPresetChoice(iron);
+		assertEquals(PotionDoseOrder.BY_FAMILY, restarted.model.options().potionDoses());
+		Fixture again = new Fixture(restarted.values);
+		assertEquals(iron, again.model.selectedPresetChoice());
+		assertEquals(PotionDoseOrder.BY_FAMILY, again.model.options().potionDoses());
+		again.model.selectPresetChoice(main);
+		assertEquals(PotionDoseOrder.GRAB_AREA, again.model.options().potionDoses());
+		again.model.selectPresetChoice("Ironman");
+		assertEquals(PotionDoseOrder.GRAB_AREA, again.model.options().potionDoses());
+	}
+
+	@Test public void mainRemembersGrabAreaWithoutChangingTheBundledDefault() throws Exception
+	{
+		Fixture fixture = new Fixture(new LinkedHashMap<>());
+		fixture.model.selectPresetChoice("Main");
+		field(fixture.plugin, "guideController", new BankGuideController());
+		fixture.configChanged("potionDoses", "BY_FAMILY", "GRAB_AREA");
+		assertEquals(PotionDoseOrder.GRAB_AREA, fixture.model.options().potionDoses());
+		Fixture restarted = new Fixture(fixture.values);
+		assertEquals(PotionDoseOrder.GRAB_AREA, restarted.model.options().potionDoses());
+		restarted.model.selectPresetChoice("Main");
+		assertEquals(PotionDoseOrder.BY_FAMILY, restarted.model.options().potionDoses());
 	}
 
 	@Test public void runeliteOptionChangeOnMainForksAndUsesTheEventValue() throws Exception
@@ -428,6 +493,34 @@ public class CustomPresetsTest
 				assertEquals(moved, restarted.model.plan().serialize());
 				assertEquals(3, restarted.model.presetChoices().size());
 			}
+	}
+
+	@Test public void capturedCategoryFollowsMergeThenEmptyTabMoveAcrossRestart() throws Exception
+	{
+		for (String base : Arrays.asList("Ironman", "Main"))
+		{
+			Fixture fixture = new Fixture(new LinkedHashMap<>());
+			fixture.model.selectPresetChoice(base);
+			BankLayoutPlan plan = fixture.model.plan().withTagAt("food", 5).withTagAt("gear", 7);
+			for (String tag : plan.getTagKeys(5))
+				if (!"food".equals(tag)) plan = plan.withTagAt(tag, 8);
+			fixture.model.saveProfile("Snapshot", plan);
+			fixture.storeOrders("v2|5:385,333|7:4151|c:385#0:5:food:food|c:333#0:5:food:food"
+				+ "|c:4151#0:7:gear:gear|c:995#0:3:currency:currency");
+			fixture.model.save(plan.withTagAt("food", 7));
+			assertTrue(fixture.model.plan().getTagKeys(5).isEmpty());
+			assertEquals(7, fixture.model.options().itemOrders().destinations().get("385#0").tab);
+			fixture.queueMove(5, 9);
+			fixture.completeMove(true);
+			Fixture restarted = new Fixture(fixture.values);
+			BlueprintItemOrders saved = restarted.model.options().itemOrders();
+			assertEquals(6, restarted.model.plan().destinationOf("food"));
+			for (String key : Arrays.asList("385#0", "333#0", "4151#0"))
+				assertEquals(6, saved.destinations().get(key).tab);
+			assertEquals(3, saved.destinations().get("995#0").tab);
+			restarted.model.save(restarted.model.plan().withTagAt("food", 0));
+			assertEquals(0, restarted.model.options().itemOrders().destinations().get("385#0").tab);
+		}
 	}
 
 	@Test public void tabMovePreservesCapturedRoutesDormantOrdersAndIndependentProfiles() throws Exception

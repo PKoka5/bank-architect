@@ -360,7 +360,7 @@ public final class IronmanBankArchitectPlugin extends Plugin
 		}
 		if (IronmanBankArchitectConfig.GROUP.equals(event.getGroup())
 			&& !String.valueOf(event.getKey()).endsWith(".rememberedBlueprint")
-			&& !Arrays.asList("suggestNextMove", "showCategoryOverlay", "hideSortedHighlights",
+			&& !Arrays.asList("suggestNextMove", "autoRearrange", "preferredRearrangeMode", "showCategoryOverlay", "hideSortedHighlights",
 				"categoryOverlayOpacity", "lastSeenRelease").contains(event.getKey()))
 			refreshSettings(String.valueOf(event.getKey()).endsWith("activeLayoutProfile") || "bankPreset".equals(event.getKey()));
 	}
@@ -403,6 +403,18 @@ public final class IronmanBankArchitectPlugin extends Plugin
 		return settings;
 	}
 
+	private BlueprintOrderProfiles orderProfiles()
+	{
+		return BlueprintOrderProfiles.parse(settings().get("blueprintOrdersByProfile", ""));
+	}
+
+	private void writeOrders(String name, BlueprintItemOrders items)
+	{
+		BlueprintOrderProfiles profiles = orderProfiles();
+		profiles.put(name, items);
+		settings().set("blueprintOrdersByProfile", profiles.serialize());
+	}
+
 	/** The player's layout choices that no plan can state for them. */
 	private BankLayoutOptions activeOptions()
 	{
@@ -410,7 +422,7 @@ public final class IronmanBankArchitectPlugin extends Plugin
 			.withAlchMode(settings().get("builtinAlchMode", AlchMode.FLEXIBLE));
 		return readOptions(preferences())
 			.withBlockArrangements(BlockArrangements.parse(preferences().get("blockOrders", "")))
-			.withItemOrders(BlueprintOrderProfiles.parse(settings().get("blueprintOrdersByProfile", ""))
+			.withItemOrders(orderProfiles()
 				.forProfile(activeProfileName()));
 	}
 
@@ -424,7 +436,7 @@ public final class IronmanBankArchitectPlugin extends Plugin
 		StringJoiner context = new StringJoiner("\u0000").add(activePreset().getKey()).add(savedProfiles().activePlan());
 		for (String key : OPTION_KEYS) context.add(key).add(preferences().get(key, ""));
 		return context.add(preferences().get("categoryOverrides", "")).add(preferences().get("blockOrders", ""))
-			.add(BlueprintOrderProfiles.parse(settings().get("blueprintOrdersByProfile", ""))
+			.add(orderProfiles()
 				.forProfile(activeProfileName()).serialize()).toString();
 	}
 
@@ -448,7 +460,7 @@ public final class IronmanBankArchitectPlugin extends Plugin
 		return new BankLayoutOptions(true, !main && source.get("fillHerbloreRows", config.fillHerbloreRows()),
 			source.get("alchPile", main || config.alchPile()), tabOrders,
 			source.get("gearLayout", main ? GearLayout.GRID_STYLES : config.gearLayout()),
-			main ? PotionDoseOrder.BY_FAMILY : source.get("potionDoses", config.potionDoses()),
+			source.get("potionDoses", main ? PotionDoseOrder.BY_FAMILY : config.potionDoses()),
 			source.get("runeOrder", main ? RuneOrder.ELEMENTAL : config.runeOrder()),
 			source.get("teleportOrder", main ? TeleportOrder.ALPHABETICAL : config.teleportOrder()),
 			!main && source.get("gatherFrequentlyUsed", config.gatherFrequentlyUsed()))
@@ -526,7 +538,7 @@ public final class IronmanBankArchitectPlugin extends Plugin
 		String corrections = settings().get("categoryOverrides", "");
 		String blocks = settings().get("blockOrders", "");
 		BankLayoutOptions previous = readOptions(settings());
-		BlueprintOrderProfiles orders = BlueprintOrderProfiles.parse(settings().get("blueprintOrdersByProfile", ""));
+		BlueprintOrderProfiles orders = orderProfiles();
 		BlueprintItemOrders items = orders.forProfile(activeProfileName());
 		boolean modified = !working.isDefault(activePreset()) || !corrections.isEmpty() || !blocks.isEmpty()
 			|| !items.serialize().isEmpty();
@@ -559,6 +571,12 @@ public final class IronmanBankArchitectPlugin extends Plugin
 	{
 		return activePreset().getType() == BankPresetType.MAIN ? savedProfiles().getActiveName()
 			: BankLayoutShareCode.sanitize(settings().get("activeLayoutProfile", ""));
+	}
+
+	private void storePlan(String plan)
+	{
+		storeProfiles(savedProfiles().withProfile(activeProfileName(), plan));
+		settings().set("tabOrder", plan);
 	}
 
 	private void storeProfiles(BankLayoutProfiles profiles)
@@ -683,12 +701,12 @@ public final class IronmanBankArchitectPlugin extends Plugin
 			}
 
 			@Override
-			public void saveItemOrder(int tab, List<Integer> itemIds,
+			public void saveItemOrder(int tab, List<Integer> itemIds, boolean releaseMoved,
 				BankOrganizationPreview expected, String expectedContext,
 				Consumer<Boolean> completed)
 			{
 				saveEdits(Collections.singletonMap(tab, itemIds), Collections.emptyMap(),
-					itemIds.isEmpty(), expected, expectedContext, completed);
+					itemIds.isEmpty(), releaseMoved, expected, expectedContext, completed);
 			}
 
 			@Override
@@ -697,11 +715,11 @@ public final class IronmanBankArchitectPlugin extends Plugin
 				BankOrganizationPreview expected, String expectedContext,
 				Consumer<Boolean> completed)
 			{
-				saveEdits(itemOrders, destinations, false, expected, expectedContext, completed);
+				saveEdits(itemOrders, destinations, false, false, expected, expectedContext, completed);
 			}
 
 			private void saveEdits(Map<Integer, List<Integer>> itemOrders,
-				Map<String, BlueprintItemOrders.Destination> destinations, boolean reset,
+				Map<String, BlueprintItemOrders.Destination> destinations, boolean reset, boolean release,
 				BankOrganizationPreview expected, String expectedContext,
 				Consumer<Boolean> completed)
 			{
@@ -721,9 +739,10 @@ public final class IronmanBankArchitectPlugin extends Plugin
 						(reset ? ids : requested.getOrDefault(tab, ids)).forEach(id -> after.merge(id, 1, Integer::sum));
 					}
 					if (!before.equals(after)) return false;
-					BlueprintItemOrders orders = activeOptions().itemOrders().withDestinations(routes);
+					BlueprintItemOrders orders = activeOptions().itemOrders();
+					if (!reset) orders = orders.forLiveTools(expected).withDestinations(routes);
 					for (Map.Entry<Integer, List<Integer>> entry : requested.entrySet())
-						orders = reset ? orders.resetTab(entry.getKey()) : orders.withTab(entry.getKey(), entry.getValue());
+						orders = reset && release ? orders.resetTab(entry.getKey()) : orders.withTab(entry.getKey(), entry.getValue());
 					return storeItemOrders(activeProfileName(), orders);
 				});
 			}
@@ -755,9 +774,7 @@ public final class IronmanBankArchitectPlugin extends Plugin
 					if (!ensureCustom()) return false;
 					name = activeProfileName();
 				}
-				BlueprintOrderProfiles profiles = BlueprintOrderProfiles.parse(settings().get("blueprintOrdersByProfile", ""));
-				profiles.put(name, orders);
-				settings().set("blueprintOrdersByProfile", profiles.serialize());
+				writeOrders(name, orders);
 				analyzeBank();
 				return true;
 			}
@@ -824,8 +841,11 @@ public final class IronmanBankArchitectPlugin extends Plugin
 			public void save(BankLayoutPlan plan)
 			{
 				if (!ensureCustom()) return;
-				storeProfiles(savedProfiles().withProfile(activeProfileName(), plan.completedFor(activePreset()).serialize()));
-				settings().set("tabOrder", plan.completedFor(activePreset()).serialize());
+				BankLayoutPlan updated = plan.completedFor(activePreset());
+				BlueprintItemOrders previous = activeOptions().itemOrders();
+				BlueprintItemOrders moved = previous.followMovedTags(activePlan(), updated);
+				if (moved != previous) writeOrders(activeProfileName(), moved);
+				storePlan(updated.serialize());
 				analyzeBank();
 			}
 
@@ -845,11 +865,8 @@ public final class IronmanBankArchitectPlugin extends Plugin
 							String kept = acceptedBlueprint(), previousContext = acceptanceContext();
 							if (ensureCustom())
 							{
-								BlueprintOrderProfiles orders = BlueprintOrderProfiles.parse(settings().get("blueprintOrdersByProfile", ""));
-								orders.put(activeProfileName(), items);
-								settings().set("blueprintOrdersByProfile", orders.serialize());
-								storeProfiles(savedProfiles().withProfile(activeProfileName(), moved.serialize()));
-								settings().set("tabOrder", moved.serialize());
+								writeOrders(activeProfileName(), items);
+								storePlan(moved.serialize());
 								String updated = AcceptedBlueprint.withDestinationMoved(kept, previousContext, acceptanceContext(), from, to);
 								if (!updated.equals(kept)) referenceSettings().set("acceptedBlueprint", updated);
 								analyzeBank();
@@ -895,19 +912,17 @@ public final class IronmanBankArchitectPlugin extends Plugin
 			}
 
 			@Override
-			public void saveProfile(String name, BankLayoutPlan plan)
+			public void saveProfile(String name, BankLayoutPlan plan, BlueprintItemOrders orders)
 			{
-				BlueprintOrderProfiles itemProfiles = BlueprintOrderProfiles.parse(settings().get("blueprintOrdersByProfile", ""));
-				BlueprintItemOrders previousItems = activeOptions().itemOrders();
+				BankLayoutOptions options = activeOptions();
 				BankLayoutProfiles previous = savedProfiles();
 				BankLayoutProfiles profiles = previous.withProfile(name,
 					plan.completedFor(activePreset()).serialize());
 				if (profiles == previous) return;
-				copyPreferences(profiles.getActiveName(), activeOptions(), categoryOverrides().serialize(),
-					activeOptions().blockArrangements().serialize());
+				copyPreferences(profiles.getActiveName(), options, categoryOverrides().serialize(),
+					options.blockArrangements().serialize());
 				storeProfiles(profiles);
-				itemProfiles.put(profiles.getActiveName(), previousItems);
-				settings().set("blueprintOrdersByProfile", itemProfiles.serialize());
+				writeOrders(profiles.getActiveName(), orders);
 				save(plan);
 			}
 
@@ -918,7 +933,7 @@ public final class IronmanBankArchitectPlugin extends Plugin
 				settings().forProfile(name).set("rememberedBlueprint", "");
 				settings().forProfile(name).set("acceptedBlueprint", "");
 				if (name.equals(activeProfileName())) selectProfile(defaultProfileName());
-				BlueprintOrderProfiles itemProfiles = BlueprintOrderProfiles.parse(settings().get("blueprintOrdersByProfile", ""));
+				BlueprintOrderProfiles itemProfiles = orderProfiles();
 				itemProfiles.remove(name);
 				settings().set("blueprintOrdersByProfile", itemProfiles.serialize());
 				storeProfiles(savedProfiles().without(name));

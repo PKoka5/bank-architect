@@ -41,7 +41,7 @@ public final class PreviewFixtureBuilder
 		BankLayoutPlan layoutPlan)
 	{
 		return build(snapshot, catalog, preset, gearStats, itemValues, overrides, layoutPlan,
-			BankLayoutOptions.DEFAULTS);
+			BankLayoutOptions.defaultFor(preset));
 	}
 
 	public static BankOrganizationPreview build(BankSnapshot snapshot, ItemCatalog catalog, BankPreset preset,

@@ -276,8 +276,8 @@ final class BlueprintEditorPanel extends JPanel
 			|| tag.equals(draft.items().get(selectedItem).getLayoutTagKey())) return;
 		draft.moveAcross(editedTab, selectedItem, target, draft.itemCount(target), tag);
 		selectedItem = -1;
-		tabs.setSelectedIndex(target);
 		renderDraft();
+		status.setText(movedNote(target));
 	}
 
 	void cancelEdit()
@@ -316,15 +316,30 @@ final class BlueprintEditorPanel extends JPanel
 
 	private void resetTab()
 	{
-		if (latest == null || draft != null || saving || tabs.getSelectedIndex() < 0) return;
-		persist(tabs.getSelectedIndex(), Collections.emptyList(), latest, model.editingContext());
+		int tab = tabs.getSelectedIndex();
+		if (latest == null || draft != null || saving || tab < 0) return;
+		BankOrganizationPreview expected = latest;
+		String expectedContext = model.editingContext();
+		String[] choices = {"Order only", "Order and moved items", "Cancel"};
+		int choice = !hasDestinations(model.options().itemOrders(), tab) ? 1
+			: JOptionPane.showOptionDialog(this, "Restore the automatic order of " + tabName(tab)
+				+ ". Items you moved here can keep this destination or return to their own categories.",
+				"Reset tab order", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
+		if (choice == 0 || choice == 1) resetTab(tab, choice == 1, expected, expectedContext);
 	}
 
-	private void persist(int tab, List<Integer> ids, BankOrganizationPreview expected, String expectedContext)
+	private static boolean hasDestinations(BlueprintItemOrders orders, int tab)
 	{
+		return orders.destinations().values().stream().anyMatch(target -> target.tab == tab);
+	}
+
+	/** Order only keeps saved per-item destinations; releasing them restores automatic placement. */
+	void resetTab(int tab, boolean releaseMoved, BankOrganizationPreview expected, String expectedContext)
+	{
+		if (latest == null || draft != null || saving || tab < 0 || tab >= tabs.getTabCount()) return;
 		saving = true;
 		refreshControls();
-		model.saveItemOrder(tab, ids, expected, expectedContext, this::saved);
+		model.saveItemOrder(tab, Collections.emptyList(), releaseMoved, expected, expectedContext, this::saved);
 	}
 
 	private void saved(boolean success)
@@ -346,12 +361,13 @@ final class BlueprintEditorPanel extends JPanel
 		int selected = Math.max(0, tabs.getSelectedIndex());
 		tabs.removeAll();
 		if (latest == null) return;
+		boolean captured = model.options().itemOrders().isCaptured();
 		for (int i = 0; i < latest.getCategories().size(); i++)
 		{
 			BankCategoryPreview category = latest.getCategories().get(i);
 			String title = tabTitle(i, category.getItemCount());
 			tabs.addTab(title, gridPane(category.getItems(), false));
-			tabs.setToolTipTextAt(i, model.options().itemOrders().isCaptured() ? "Saved bank tab" : category.getCategory().getName());
+			tabs.setToolTipTextAt(i, captured ? "Saved bank tab" : category.getCategory().getName());
 		}
 		selectTab(Math.min(selected, tabs.getTabCount() - 1));
 	}
@@ -374,6 +390,13 @@ final class BlueprintEditorPanel extends JPanel
 		grid.setBackground(BACKGROUND);
 		grid.setPreferredSize(new Dimension(8 * 44, Math.max(1, (items.size() + 7) / 8) * 40));
 		if (editable) { draftGrid = grid; draftCells = new ArrayList<>(); }
+		else grid.addMouseListener(new MouseAdapter()
+		{
+			@Override public void mousePressed(MouseEvent event)
+			{
+				status.setText("Select Edit this tab first. Then click two items to swap or insert, or drag an item onto another tab's header.");
+			}
+		});
 		for (int index = 0; index < items.size(); index++)
 		{
 			JLabel cell = cellRenderer.apply(items.get(index));
@@ -432,18 +455,18 @@ final class BlueprintEditorPanel extends JPanel
 					@Override public void mouseReleased(MouseEvent event)
 					{
 						if (!dragged) { dragSource = -1; return; }
-						boolean emptyDestination = false;
+						String note = null;
 						if (dragSource >= 0 && !saving) {
 							if (dropTab >= 0 && dropTab != editedTab) {
 								List<String> tags = model.plan().getTagKeys(dropTab);
-								emptyDestination = tags.isEmpty();
+								if (tags.isEmpty()) note = "Assign a tag to that tab in Layout before moving items there.";
 								String tag = tags.size() == 1 ? tags.get(0) : tags.isEmpty() ? null :
 									(String) JOptionPane.showInputDialog(BlueprintEditorPanel.this,
 										"Choose the item's destination tag", "Move blueprint item",
 										JOptionPane.QUESTION_MESSAGE, null, tags.toArray(), tags.get(0));
 								if (tag != null) {
 									draft.moveAcross(editedTab, dragSource, dropTab, draft.itemCount(dropTab), tag);
-									tabs.setSelectedIndex(dropTab);
+									note = movedNote(dropTab);
 								}
 							} else draft.move(dragSource, boundary);
 						}
@@ -451,7 +474,7 @@ final class BlueprintEditorPanel extends JPanel
 						boundary = -1;
 						dropTab = -1;
 						renderDraft();
-						if (emptyDestination) status.setText("Assign a tag to that tab in Layout before moving items there.");
+						if (note != null) status.setText(note);
 					}
 				};
 				cell.addMouseListener(mouse);
@@ -478,24 +501,29 @@ final class BlueprintEditorPanel extends JPanel
 		return -1;
 	}
 
-	private String tabTitle(int tab, int count)
+	private static String tabName(int tab) { return tab == 0 ? "MAIN" : "TAB " + tab; }
+
+	private String tabTitle(int tab, int count) { return tabName(tab) + "  " + count; }
+
+	private static String movedNote(int tab)
 	{
-		return (tab == 0 ? "MAIN" : "TAB " + tab) + "  " + count;
+		return "Moved to the end of " + tabName(tab) + ". Keep moving items from here, or open that tab to place it. Save keeps changes.";
 	}
 
 	private void refreshControls()
 	{
 		boolean editing = draft != null;
 		boolean stale = editing && (source == null || latest != source || !model.editingContext().equals(context));
-		boolean ready = !readOnly && latest != null && tabs.getSelectedIndex() >= 0 && !saving
-			&& model.options().itemOrders().isSupported();
-		keepCurrentOrder.setSelected(tabs.getSelectedIndex() >= 0 && model.plan().keepsCurrentOrder(tabs.getSelectedIndex()));
+		int tab = tabs.getSelectedIndex();
+		BlueprintItemOrders orders = model.options().itemOrders();
+		boolean ready = !readOnly && latest != null && tab >= 0 && !saving && orders.isSupported();
+		keepCurrentOrder.setSelected(tab >= 0 && model.plan().keepsCurrentOrder(tab));
 		keepCurrentOrder.setEnabled(ready && !editing);
-		edit.setEnabled(ready && !editing && !latest.getCategories().get(tabs.getSelectedIndex()).getItems().isEmpty());
+		edit.setEnabled(ready && !editing && !latest.getCategories().get(tab).getItems().isEmpty());
 		undo.setEnabled(editing && draft.canUndo() && !saving);
 		cancel.setEnabled(editing && !saving);
 		save.setEnabled(editing && !stale && !saving);
-		reset.setEnabled(ready && !editing && latest.getCategories().get(tabs.getSelectedIndex()).hasManualOrder());
+		reset.setEnabled(ready && !editing && (latest.getCategories().get(tab).hasManualOrder() || hasDestinations(orders, tab)));
 		capture.setEnabled(ready && !editing);
 		review.setEnabled(ready && !editing);
 		moveMode.setEnabled(editing && !stale && !saving);
@@ -507,11 +535,11 @@ final class BlueprintEditorPanel extends JPanel
 			: "Select an item, then a target slot (Swap/Insert). Save updates the plan; move bank items manually.");
 		else if (ready)
 		{
-			BankCategoryPreview selected = latest.getCategories().get(tabs.getSelectedIndex());
+			BankCategoryPreview selected = latest.getCategories().get(tab);
 			status.setText(keepCurrentOrder.isSelected()
 				? "Current bank order is kept during guidance. Preview shows saved/automatic order; items still move between tabs."
-				: (model.options().itemOrders().isCaptured() ? "Saved current bank" : selected.getCategory().getName()) + (selected.hasManualOrder()
-				? " — Manual item order" : " — Automatic item order"));
+				: (orders.isCaptured() ? "Saved current bank" : selected.getCategory().getName()) + (orders.hasTab(tab)
+				? " — Manual item order" : " — Automatic item order") + ". Edit this tab to move items.");
 		}
 		else status.setText("Waiting for bank analysis...");
 		publishBankPreview();

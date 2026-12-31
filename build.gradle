@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.pkoka5'
-version = '1.0.0'
+version = '1.0.1'
 
 def runeLiteVersion = 'latest.release'
 def pluginMainClass = 'com.pkoka5.ironmanbankarchitect.IronmanBankArchitectPluginTest'
@@ -122,13 +122,12 @@ tasks.register('verifySimulationBaselines') {
 	dependsOn tasks.named('simulateRandomBanks'), tasks.named('aggregateCleanupReview')
 	doLast {
 		def expected = [
-			// Issue #54, protocol 3: three Imbued ancient cape IDs enlarge the sampled registry, so every
-			// random bank shifts. Replaying the protocol-2 registry with this code reproduced all four
-			// previous hashes (metadata differs only in protocolVersion). All 1,800 banks complete.
-			'report.tsv': 'db0e848062eb11b980f0575f4b58712e9deb6573014c798dbba30b62bc8e40a3',
-			'cleanup-review.tsv': '99c608aeaa2b462fdb91498bb3b7ff29ac5e0a59c1ff20ee8a39a0231f9de00c',
-			'aggregate/cleanup-review.tsv': 'd5441e192c53772b665728dad02110d1e21a6240b7b93d4e95bfac89500048c3',
-			'aggregate/metadata.tsv': 'c4568ee2ff6465852a91ed6acecbdd5c3c95f3b8b40778337c6a9f3c9d1d9fe6'
+			// Protocol 3, identical samples. See docs/release-1.0.1.md for both
+			// placement changes and the comparison of recovery before tab collapse.
+			'report.tsv': '4c66ae3de0ced2933e5c295a1398f4f2f7215b0c013192f04a911f7bde2e2b21',
+			'cleanup-review.tsv': 'cdcb2cb3411eef9a561c0485c495ca13c4102f8b91e7076c51d76c94ed72c7c7',
+			'aggregate/cleanup-review.tsv': '932d2334cbb8e8a99ee2eda5655fdc031b4519f6be4e41fc4d1b694856812aa2',
+			'aggregate/metadata.tsv': '022f0f0027f535c16d82621118f35c1fecbeec3a528c3372e1c9fbe4e1bd2900'
 		]
 		def customParameters = ['simBanks', 'simSeed', 'simMinItems', 'simMaxItems', 'simOutput', 'aggregateOutput']
 		if (customParameters.any { project.hasProperty(it) }) {

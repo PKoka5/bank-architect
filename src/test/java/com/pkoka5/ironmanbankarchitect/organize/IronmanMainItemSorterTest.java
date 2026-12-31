@@ -78,7 +78,8 @@ public class IronmanMainItemSorterTest
 		assertBefore(sorted, "Ring of dueling(2)", "Master scroll book");
 		assertBefore(sorted, "Ring of dueling(2)", "Teleport to house");
 		assertBefore(sorted, "Teleport to house", "Lizardman fang");
-		assertBefore(sorted, "Lizardman fang", "Dramen staff");
+		assertBefore(sorted, "Drakan's medallion", "Dramen staff");
+		assertBefore(sorted, "Dramen staff", "Ectophial");
 		assertEquals(1, sorted.indexOf("Ring of dueling(2)")
 			- sorted.indexOf("Ring of dueling(8)"));
 		assertEquals(1, sorted.indexOf("Games necklace(1)")

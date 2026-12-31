@@ -10,21 +10,25 @@ public final class BankLayoutShareCode
 	public static final String PREFIX = "BAv1";
 
 	private static final String SEPARATOR = "~";
-	private static final int PARTS = 3;
+	public static final String EXPORT_LABEL = "Share code: ";
 	static final int MAX_NAME_LENGTH = 40;
 
 	private final String name;
 	private final String plan;
 	private final BankPresetType presetType;
+	private final BlueprintItemOrders orders;
 
-	private BankLayoutShareCode(String name, String plan, BankPresetType presetType)
+	private BankLayoutShareCode(String name, String plan, BankPresetType presetType, BlueprintItemOrders orders)
 	{
 		this.name = name;
 		this.plan = plan;
 		this.presetType = presetType;
+		this.orders = orders;
 	}
 
 	public BankPresetType getPresetType() { return presetType; }
+
+	public Optional<BlueprintItemOrders> getItemOrders() { return Optional.ofNullable(orders); }
 
 	public String getName()
 	{
@@ -50,38 +54,56 @@ public final class BankLayoutShareCode
 			: "BAv2~" + preset.getType().name() + "~" + sanitize(name) + "~" + plan.serialize();
 	}
 
-	/** Ignores surrounding whitespace; rejects missing or unsupported prefixes. */
+	/** Only the full blueprint export includes per-item positions. */
+	public static String encode(String name, BankLayoutPlan plan, BankPreset preset, BlueprintItemOrders items)
+	{
+		String saved = items.isSupported() ? items.serialize() : "";
+		return saved.isEmpty() ? encode(name, plan, preset)
+			: "BAv3~" + preset.getType() + "~" + sanitize(name) + "~" + plan.serialize() + "~" + saved;
+	}
+
 	public static Optional<BankLayoutShareCode> decode(String text)
 	{
-		if (text == null)
-		{
-			return Optional.empty();
-		}
+		if (text == null) return Optional.empty();
+		String code = text.trim();
+		// Pasting into a single-line input can replace every newline with a space.
+		int label = code.indexOf(EXPORT_LABEL + "BAv");
+		if (label >= 0 && !code.regionMatches(true, 0, "BAv", 0, 3))
+			code = code.substring(label + EXPORT_LABEL.length());
+		if (code.length() > 160000) return Optional.empty();
 
-		String trimmed = text.trim();
+		String[] fields = code.split(SEPARATOR, 3);
+		if (fields.length != 3) return Optional.empty();
+		String version = fields[0].trim();
 		BankPresetType type = BankPresetType.IRONMAN;
-		if (trimmed.regionMatches(true, 0, "BAv2~", 0, 5))
+		BlueprintItemOrders orders = null;
+		String name = fields[1], plan = fields[2].trim();
+		if (!PREFIX.equalsIgnoreCase(version))
 		{
-			String[] versioned = trimmed.split(SEPARATOR, 3);
-			if (versioned.length != 3) return Optional.empty();
-			try { type = BankPresetType.valueOf(versioned[1].trim()); }
+			boolean exact = "BAv3".equalsIgnoreCase(version);
+			if (!exact && !"BAv2".equalsIgnoreCase(version)) return Optional.empty();
+			try { type = BankPresetType.valueOf(name.trim()); }
 			catch (IllegalArgumentException invalid) { return Optional.empty(); }
-			trimmed = PREFIX + SEPARATOR + versioned[2];
+			int endName = plan.indexOf(SEPARATOR);
+			if (endName < 0) return Optional.empty();
+			name = plan.substring(0, endName);
+			plan = plan.substring(endName + 1).trim();
+			if (exact)
+			{
+				// Plans can contain ~keep and ~ammo flags. Only the last separator starts the orders.
+				int split = plan.lastIndexOf(SEPARATOR);
+				if (split <= 0) return Optional.empty();
+				String saved = plan.substring(split + 1);
+				plan = plan.substring(0, split);
+				orders = BlueprintItemOrders.parse(saved);
+				// Local recovery skips damaged entries. Imports must round-trip in full.
+				if (saved.isEmpty() || !orders.isSupported() || !saved.equals(orders.serialize())
+					|| !plan.equals(BankLayoutPlan.parse(BankPresets.forType(type), plan).serialize()))
+					return Optional.empty();
+			}
 		}
-		String[] parts = trimmed.split(SEPARATOR, PARTS);
-		if (parts.length != PARTS || !PREFIX.equalsIgnoreCase(parts[0].trim()))
-		{
-			return Optional.empty();
-		}
-
-		String name = sanitize(parts[1]);
-		String plan = parts[2].trim();
-		if (plan.isEmpty())
-		{
-			return Optional.empty();
-		}
-
-		return Optional.of(new BankLayoutShareCode(name, plan, type));
+		return plan.isEmpty() ? Optional.empty()
+			: Optional.of(new BankLayoutShareCode(sanitize(name), plan, type, orders));
 	}
 
 	/**

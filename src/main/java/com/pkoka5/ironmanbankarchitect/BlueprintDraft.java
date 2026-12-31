@@ -22,7 +22,7 @@ final class BlueprintDraft
 	}
 	BlueprintDraft(BankOrganizationPreview preview, BlueprintItemOrders orders, int selectedTab)
 	{
-		previous = orders.destinations();
+		previous = orders.forLiveTools(preview).destinations();
 		Map<Integer, Integer> occurrences = new LinkedHashMap<>();
 		preview.getCategories().forEach(category -> {
 			List<BankPreviewItem> items = new ArrayList<>();

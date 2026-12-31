@@ -6,25 +6,23 @@ import com.pkoka5.ironmanbankarchitect.organize.BankLayoutPlan;
 import com.pkoka5.ironmanbankarchitect.organize.BankOrganizationPreview;
 import com.pkoka5.ironmanbankarchitect.organize.BankPresets;
 import com.pkoka5.ironmanbankarchitect.organize.BankPreviewItem;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class KeepCurrentOrderOverlayTest
 {
-	@Test public void currentMainAndKeptTabAreGreenWhileNormalMisorderStaysAmber() throws Exception
+	@Test public void currentMainAndKeptTabAreGreenWhileNormalMisorderStaysAmber()
 	{
 		BankTabPlan plan = plan();
 		int[] live = {41, 40, 71, 70, 11, 10};
 		List<BankPreviewItem> effective = plan.effectiveItems(live, new int[]{2, 2, 0, 0, 0, 0, 0, 0, 0});
-		Map<Integer, Integer> cachedSlots = slots(plan.getFlattenedItems());
+		Set<Integer> plannedIds = BankGuideOverlay.plannedIds(plan.getFlattenedItems());
 		for (int slot = 0; slot < live.length; slot++)
 		{
-			BankGuideOverlay.SlotValidationState state = state(effective, cachedSlots, slot, live[slot]);
+			BankGuideOverlay.SlotValidationState state = BankGuideOverlay.stateFor(effective, plannedIds, slot, live[slot]);
 			boolean kept = slot < 2 || slot >= 4;
 			assertEquals(kept ? BankGuideOverlay.SlotValidationState.CORRECT
 				: BankGuideOverlay.SlotValidationState.MISPLACED, state);
@@ -37,32 +35,16 @@ public class KeepCurrentOrderOverlayTest
 		}
 	}
 
-	@Test public void keepPolicyDoesNotColorForeignMembersGreen() throws Exception
+	@Test public void keepPolicyDoesNotColorForeignMembersGreen()
 	{
 		BankTabPlan plan = plan();
 		int[] live = {41, 10, 70, 71, 11, 40};
 		List<BankPreviewItem> effective = plan.effectiveItems(live, new int[]{2, 2, 0, 0, 0, 0, 0, 0, 0});
-		Map<Integer, Integer> cachedSlots = slots(plan.getFlattenedItems());
-		assertEquals(BankGuideOverlay.SlotValidationState.CORRECT, state(effective, cachedSlots, 0, 41));
-		assertEquals(BankGuideOverlay.SlotValidationState.MISPLACED, state(effective, cachedSlots, 1, 10));
-		assertEquals(BankGuideOverlay.SlotValidationState.MISPLACED, state(effective, cachedSlots, 5, 40));
-		assertTrue(BankGuideOverlay.drawsValidation(state(effective, cachedSlots, 1, 10), true));
-	}
-
-	private static BankGuideOverlay.SlotValidationState state(List<BankPreviewItem> target,
-		Map<Integer, Integer> cachedSlots, int slot, int itemId) throws Exception
-	{
-		// Development-only access verifies the exact helper used by render; no production API is added.
-		Method method = BankGuideOverlay.class.getDeclaredMethod("stateFor", List.class, Map.class, int.class, int.class);
-		method.setAccessible(true);
-		return (BankGuideOverlay.SlotValidationState) method.invoke(null, target, cachedSlots, slot, itemId);
-	}
-
-	private static Map<Integer, Integer> slots(List<BankPreviewItem> items)
-	{
-		Map<Integer, Integer> result = new HashMap<>();
-		for (int index = 0; index < items.size(); index++) result.put(items.get(index).getItemId(), index);
-		return result;
+		Set<Integer> plannedIds = BankGuideOverlay.plannedIds(plan.getFlattenedItems());
+		assertEquals(BankGuideOverlay.SlotValidationState.CORRECT, BankGuideOverlay.stateFor(effective, plannedIds, 0, 41));
+		assertEquals(BankGuideOverlay.SlotValidationState.MISPLACED, BankGuideOverlay.stateFor(effective, plannedIds, 1, 10));
+		assertEquals(BankGuideOverlay.SlotValidationState.MISPLACED, BankGuideOverlay.stateFor(effective, plannedIds, 5, 40));
+		assertTrue(BankGuideOverlay.drawsValidation(BankGuideOverlay.stateFor(effective, plannedIds, 1, 10), true));
 	}
 
 	private static BankTabPlan plan()

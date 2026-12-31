@@ -1,13 +1,12 @@
 package com.pkoka5.ironmanbankarchitect.organize;
 
 import java.util.*;
-import java.util.List;
 import net.runelite.api.gameval.ItemID;
 
 /** Saved physical item order by blueprint tab. Missing entries stay dormant. */
 public final class BlueprintItemOrders
 {
-	public static final BlueprintItemOrders EMPTY = new BlueprintItemOrders(Collections.emptyMap(), null);
+	public static final BlueprintItemOrders EMPTY = new BlueprintItemOrders(Map.of(), null);
 	public static final int BANK_CAPACITY = 1410;
 	private final Map<Integer, List<Integer>> orders;
 	private final String futureValue;
@@ -15,14 +14,14 @@ public final class BlueprintItemOrders
 
 	private BlueprintItemOrders(Map<Integer, List<Integer>> orders, String futureValue)
 	{
-		this(orders, futureValue, Collections.emptyMap());
+		this(orders, futureValue, Map.of());
 	}
 
 	private BlueprintItemOrders(Map<Integer, List<Integer>> orders, String futureValue,
 		Map<String, Destination> destinations)
 	{
 		Map<Integer, List<Integer>> copy = new LinkedHashMap<>();
-		orders.forEach((tab, ids) -> copy.put(tab, Collections.unmodifiableList(new ArrayList<>(ids))));
+		orders.forEach((tab, ids) -> copy.put(tab, List.copyOf(ids)));
 		this.orders = Collections.unmodifiableMap(copy);
 		this.futureValue = futureValue;
 		this.destinations = Collections.unmodifiableMap(new LinkedHashMap<>(destinations));
@@ -31,7 +30,7 @@ public final class BlueprintItemOrders
 	public static BlueprintItemOrders parse(String value)
 	{
 		if (value == null || value.isEmpty()) return EMPTY;
-		if (!value.startsWith("v1|") && !value.startsWith("v2|")) return new BlueprintItemOrders(Collections.emptyMap(), value);
+		if (!value.startsWith("v1|") && !value.startsWith("v2|")) return new BlueprintItemOrders(Map.of(), value);
 		Map<Integer, List<Integer>> parsed = new LinkedHashMap<>();
 		Map<String, Destination> routes = new LinkedHashMap<>();
 		for (String entry : value.substring(3).split("\\|"))
@@ -69,6 +68,13 @@ public final class BlueprintItemOrders
 		return new BlueprintItemOrders(parsed, null, routes);
 	}
 
+	private static String nextKey(Map<Integer,Integer> seen, int id)
+	{
+		return id + "#" + (seen.merge(id, 1, Integer::sum) - 1);
+	}
+
+	private static int routeId(String key) { return Integer.parseInt(key.substring(0, key.indexOf('#'))); }
+
 	public boolean isSupported() { return futureValue == null; }
 	public boolean hasTab(int tab) { return orders.containsKey(tab); }
 	public boolean isCaptured() { return destinations.values().stream().anyMatch(target -> target.captured); }
@@ -87,7 +93,7 @@ public final class BlueprintItemOrders
 				if (item.isBlank()) continue;
 				int id = item.getItemId();
 				ids.add(id);
-				routes.put(id + "#" + (occurrences.merge(id, 1, Integer::sum) - 1),
+				routes.put(nextKey(occurrences, id),
 					new Destination(tab, item.getLayoutTagKey(), item.getLayoutTagKey(), true));
 			}
 			if (!ids.isEmpty()) orders.put(tab, ids);
@@ -103,9 +109,9 @@ public final class BlueprintItemOrders
 		Map<Integer, Integer> occurrences = new HashMap<>();
 		int count = 0;
 		for (int tab = 0; tab < BankLayoutPlan.DESTINATION_COUNT; tab++)
-			for (int id : orders.getOrDefault(tab, Collections.emptyList()))
+			for (int id : orders.getOrDefault(tab, List.of()))
 			{
-				Destination target = destinations.get(id + "#" + (occurrences.merge(id, 1, Integer::sum) - 1));
+				Destination target = destinations.get(nextKey(occurrences, id));
 				if (id <= 0 || id == ItemID.BANK_FILLER || ++count > BANK_CAPACITY || target == null
 					|| !target.captured || target.tab != tab || !target.originalTag.equals(target.tag))
 					throw new IllegalArgumentException("Invalid accepted blueprint snapshot");
@@ -118,9 +124,9 @@ public final class BlueprintItemOrders
 		StringBuilder out = new StringBuilder("v1");
 		Map<Integer, Integer> occurrences = new HashMap<>();
 		for (int tab = 0; tab < BankLayoutPlan.DESTINATION_COUNT; tab++)
-			for (int id : orders.getOrDefault(tab, Collections.emptyList()))
+			for (int id : orders.getOrDefault(tab, List.of()))
 				out.append('|').append(id).append(':').append(tab).append(':').append(destinations
-					.get(id + "#" + (occurrences.merge(id, 1, Integer::sum) - 1)).tag);
+					.get(nextKey(occurrences, id)).tag);
 		return out.toString();
 	}
 
@@ -128,6 +134,7 @@ public final class BlueprintItemOrders
 	public static BlueprintItemOrders capture(Map<Integer, List<Integer>> physicalTabs,
 		BankOrganizationPreview preview, BlueprintItemOrders previous)
 	{
+		previous = previous.forLiveTools(preview);
 		Map<Integer, Deque<BankPreviewItem>> available = new LinkedHashMap<>();
 		Map<Integer, Integer> occurrences = new LinkedHashMap<>();
 		preview.getCategories().forEach(category -> category.getItems().forEach(item -> {
@@ -140,7 +147,7 @@ public final class BlueprintItemOrders
 		Map<String, Destination> routes = new LinkedHashMap<>();
 		occurrences.clear();
 		List<Integer> physicalOrder = new ArrayList<>(physicalTabs.keySet());
-		physicalOrder.sort(java.util.Comparator.comparingInt(tab -> tab == 0 ? BankLayoutPlan.DESTINATION_COUNT : tab));
+		physicalOrder.sort(Comparator.comparingInt(tab -> tab == 0 ? BankLayoutPlan.DESTINATION_COUNT : tab));
 		for (int tab : physicalOrder)
 		{
 			result = result.withTab(tab, physicalTabs.get(tab));
@@ -153,7 +160,7 @@ public final class BlueprintItemOrders
 				Destination prior = previous.destinations.get(key);
 				String original = prior != null && prior.tag.equals(item.getLayoutTagKey())
 					? prior.originalTag : item.getLayoutTagKey();
-				key = id + "#" + (occurrences.merge(id, 1, Integer::sum) - 1);
+				key = nextKey(occurrences, id);
 				routes.put(key, new Destination(tab, original, item.getLayoutTagKey(), true));
 			}
 		}
@@ -180,7 +187,7 @@ public final class BlueprintItemOrders
 		{
 			List<Integer> merged = new ArrayList<>();
 			int next = 0;
-			for (int old : orders.getOrDefault(tab, Collections.emptyList()))
+			for (int old : orders.getOrDefault(tab, List.of()))
 			{
 				int remaining = present.getOrDefault(old, 0);
 				if (remaining > 0)
@@ -197,6 +204,70 @@ public final class BlueprintItemOrders
 	}
 
 	public Map<String, Destination> destinations() { return destinations; }
+
+	/** An explicit category move supersedes that category's captured bank positions. */
+	public BlueprintItemOrders followMovedTags(BankLayoutPlan before, BankLayoutPlan after)
+	{
+		if (!isCaptured()) return this;
+		Map<String, Destination> routes = new LinkedHashMap<>(destinations);
+		Map<String, Deque<Integer>> transfers = new HashMap<>();
+		destinations.forEach((key, target) -> {
+			if (!target.captured) return;
+			int tab = after.destinationOf(target.tag);
+			if (tab >= 0 && tab != target.tab && tab != before.destinationOf(target.tag))
+			{
+				routes.put(key, new Destination(tab, target.originalTag, target.tag, true));
+				transfers.computeIfAbsent(target.tab + ":" + routeId(key), k -> new ArrayDeque<>()).add(tab);
+			}
+		});
+		if (transfers.isEmpty()) return this;
+		// Read only the original sequences. A move into another source tab must not move twice.
+		Map<Integer, List<Integer>> moved = new LinkedHashMap<>();
+		Map<Integer, List<Integer>> arrivals = new LinkedHashMap<>();
+		orders.forEach((from, ids) -> {
+			List<Integer> kept = new ArrayList<>();
+			for (int id : ids)
+			{
+				Deque<Integer> targets = transfers.get(from + ":" + id);
+				if (targets == null || targets.isEmpty()) kept.add(id);
+				else arrivals.computeIfAbsent(targets.remove(), k -> new ArrayList<>()).add(id);
+			}
+			if (!kept.isEmpty()) moved.put(from, kept);
+		});
+		arrivals.forEach((tab, ids) -> moved.computeIfAbsent(tab, k -> new ArrayList<>()).addAll(ids));
+		return new BlueprintItemOrders(moved, null, routes);
+	}
+
+	/** Match a hand swap only when the old form is absent and the new form has no saved record. */
+	public BlueprintItemOrders forLiveTools(BankOrganizationPreview preview)
+	{
+		if (orders.isEmpty() && destinations.isEmpty()) return this;
+		Set<Integer> live = new HashSet<>(), saved = new HashSet<>();
+		preview.getPlannedItems().forEach(item -> live.add(item.getItemId()));
+		orders.values().forEach(saved::addAll);
+		destinations.keySet().forEach(key -> saved.add(routeId(key)));
+		Map<Integer,Integer> swaps = new HashMap<>();
+		for (int[] pair : new int[][]{{25644,29775},{20720,29777},{24880,29774}})
+		{
+			int from = live.contains(pair[0]) ? pair[1] : pair[0];
+			int to = from == pair[0] ? pair[1] : pair[0];
+			if (live.contains(to) && !live.contains(from) && saved.contains(from) && !saved.contains(to))
+				swaps.put(from, to);
+		}
+		if (swaps.isEmpty()) return this;
+		Map<Integer,List<Integer>> updated = new LinkedHashMap<>();
+		orders.forEach((tab, ids) -> {
+			List<Integer> row = new ArrayList<>(ids);
+			row.replaceAll(id -> swaps.getOrDefault(id, id));
+			updated.put(tab, row);
+		});
+		Map<String,Destination> routes = new LinkedHashMap<>();
+		destinations.forEach((key, target) -> {
+			Integer replacement = swaps.get(routeId(key));
+			routes.put(replacement == null ? key : replacement + key.substring(key.indexOf('#')), target);
+		});
+		return new BlueprintItemOrders(updated, null, routes);
+	}
 
 	/** Remap stored records directly, including absent items and captured routes. */
 	public BlueprintItemOrders withDestinationMoved(int from, int to)
@@ -221,19 +292,19 @@ public final class BlueprintItemOrders
 		Map<Integer,List<Destination>> rows = new TreeMap<>();
 		Map<Integer,Integer> seen = new HashMap<>();
 		for (int tab = 0; tab < BankLayoutPlan.DESTINATION_COUNT; tab++)
-			for (int id : orders.getOrDefault(tab, Collections.emptyList()))
+			for (int id : orders.getOrDefault(tab, List.of()))
 			{
 				int target = BankLayoutPlan.destinationAfterMove(tab, from, to);
 				moved.computeIfAbsent(target, ignored -> new ArrayList<>()).add(id);
 				rows.computeIfAbsent(target, ignored -> new ArrayList<>()).add(
-					destinations.get(id + "#" + (seen.merge(id,1,Integer::sum) - 1)));
+					destinations.get(nextKey(seen, id)));
 			}
 		seen.clear();
 		Map<String,Destination> routes = new LinkedHashMap<>();
 		moved.forEach((tab, ids) -> {
 			for (int i = 0; i < ids.size(); i++) {
 				int id = ids.get(i); String tag = rows.get(tab).get(i).tag;
-				routes.put(id + "#" + (seen.merge(id,1,Integer::sum) - 1), new Destination(tab,tag,tag,true));
+				routes.put(nextKey(seen, id), new Destination(tab,tag,tag,true));
 			}
 		});
 		return new BlueprintItemOrders(moved,null,routes);
@@ -250,7 +321,7 @@ public final class BlueprintItemOrders
 	/** Reset also releases incoming per-item destinations for this tab. */
 	public BlueprintItemOrders resetTab(int tab)
 	{
-		BlueprintItemOrders cleared = withTab(tab, Collections.emptyList());
+		BlueprintItemOrders cleared = withTab(tab, List.of());
 		Map<String, Destination> routes = new LinkedHashMap<>(destinations);
 		routes.values().removeIf(destination -> destination.tab == tab);
 		return new BlueprintItemOrders(cleared.orders, null, routes);
@@ -265,9 +336,13 @@ public final class BlueprintItemOrders
 	private static void validateKey(String key)
 	{
 		String[] parts = key.split("#", -1);
-		if (parts.length != 2 || Integer.parseInt(parts[0]) <= 0
-			|| Integer.parseInt(parts[1]) < 0 || Integer.parseInt(parts[1]) >= BANK_CAPACITY)
-			throw new IllegalArgumentException("Invalid physical item identity");
+		if (parts.length == 2)
+		{
+			int id = Integer.parseInt(parts[0]), occurrence = Integer.parseInt(parts[1]);
+			if (id > 0 && id != ItemID.BANK_FILLER && occurrence >= 0 && occurrence < BANK_CAPACITY
+				&& key.equals(id + "#" + occurrence)) return;
+		}
+		throw new IllegalArgumentException("Invalid physical item identity");
 	}
 
 	public static final class Destination
@@ -307,24 +382,25 @@ public final class BlueprintItemOrders
 		java.util.function.BiPredicate<Integer, Destination> retainSavedDestination)
 	{
 		if (orders.isEmpty() && destinations.isEmpty()) return preview;
-		if (!destinations.isEmpty()) preview = route(preview, plan, retainSavedDestination);
+		BlueprintItemOrders active = forLiveTools(preview);
+		if (!active.destinations.isEmpty()) preview = active.route(preview, plan, retainSavedDestination);
 		List<BankCategoryPreview> tabs = new ArrayList<>();
 		for (int tab = 0; tab < preview.getCategories().size(); tab++)
 		{
 			BankCategoryPreview original = preview.getCategories().get(tab);
-			if (!orders.containsKey(tab)) { tabs.add(original); continue; }
+			if (!active.orders.containsKey(tab)) { tabs.add(original); continue; }
 			Map<Integer, Deque<BankPreviewItem>> available = new LinkedHashMap<>();
 			for (BankPreviewItem item : original.getItems())
 				available.computeIfAbsent(item.getItemId(), key -> new ArrayDeque<>()).add(item);
 			List<BankPreviewItem> result = new ArrayList<>();
-			for (int id : orders.get(tab))
+			for (int id : active.orders.get(tab))
 			{
 				Deque<BankPreviewItem> copies = available.get(id);
-					if (copies != null && !copies.isEmpty())
-					{
-						BankPreviewItem chosen = copies.removeFirst();
-						result.add(chosen.withPlacementReason("Saved item position. " + chosen.getPlacementReason()));
-					}
+				if (copies != null && !copies.isEmpty())
+				{
+					BankPreviewItem chosen = copies.removeFirst();
+					result.add(chosen.withPlacementReason("Saved item position. " + chosen.getPlacementReason()));
+				}
 			}
 			// New occurrences append in their original curated order, not by ID.
 			for (BankPreviewItem item : original.getItems())
@@ -348,7 +424,7 @@ public final class BlueprintItemOrders
 		List<List<BankPreviewItem>> routed = new ArrayList<>();
 		for (int i = 0; i < preview.getCategories().size(); i++) routed.add(new ArrayList<>());
 		Map<Integer, Integer> occurrences = new LinkedHashMap<>();
-		java.util.Set<Integer> modified = new java.util.HashSet<>();
+		Set<Integer> modified = new HashSet<>();
 		for (int tab = 0; tab < preview.getCategories().size(); tab++)
 		{
 			for (BankPreviewItem item : preview.getCategories().get(tab).getItems())
@@ -373,13 +449,13 @@ public final class BlueprintItemOrders
 				else routed.get(tab).add(identified);
 			}
 		}
-		Map<String, java.util.Set<Integer>> counted = new LinkedHashMap<>();
+		Map<String, Set<Integer>> counted = new LinkedHashMap<>();
 		List<BankCategoryPreview> tabs = new ArrayList<>();
 		for (int tab = 0; tab < routed.size(); tab++)
 		{
 			for (BankPreviewItem item : routed.get(tab))
 				if (!item.isPlaceholder() && item.getLayoutTagKey() != null)
-					counted.computeIfAbsent(item.getLayoutTagKey(), key -> new java.util.HashSet<>()).add(item.getItemId());
+					counted.computeIfAbsent(item.getLayoutTagKey(), key -> new HashSet<>()).add(item.getItemId());
 			tabs.add(new BankCategoryPreview(preview.getCategories().get(tab).getCategory(), routed.get(tab), modified.contains(tab)));
 		}
 		Map<String, Integer> counts = new LinkedHashMap<>();

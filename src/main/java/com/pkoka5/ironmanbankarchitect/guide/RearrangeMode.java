@@ -8,5 +8,15 @@ package com.pkoka5.ironmanbankarchitect.guide;
 public enum RearrangeMode
 {
 	SWAP,
-	INSERT
+	INSERT;
+
+	public boolean shouldSwitch(int currentDrags, int otherDrags, RearrangeMode preferred)
+	{
+		if (currentDrags <= 0 || otherDrags < 0)
+		{
+			return false;
+		}
+		int savedDrags = currentDrags - otherDrags;
+		return savedDrags > 1 || (savedDrags == 1 && preferred != this);
+	}
 }

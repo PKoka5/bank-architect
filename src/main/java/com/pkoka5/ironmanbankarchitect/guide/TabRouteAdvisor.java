@@ -3,16 +3,10 @@ package com.pkoka5.ironmanbankarchitect.guide;
 import com.pkoka5.ironmanbankarchitect.guide.BankTabPlan.TargetTab;
 import com.pkoka5.ironmanbankarchitect.organize.BankPreviewItem;
 import java.util.*;
-import java.util.List;
-
-
-
-
 
 /**
  * Pure tab-aware route planner. It first builds clean category buckets from
- * main in top-to-bottom order, then sorts main and every numbered range using
- * same-section swaps only.
+ * Main and then sorts each section using the selected Swap or Insert mode.
  */
 public final class TabRouteAdvisor
 {
@@ -55,139 +49,87 @@ public final class TabRouteAdvisor
 
 		if (tabCounts.length != MAX_TABS || plan.getNumberedTabs().size() > MAX_TABS)
 		{
-			return Assessment.blocked(Status.UNSTABLE_BANK, Progress.none(), List.of());
+			return Assessment.invalid(Status.UNSTABLE_BANK);
 		}
 
-		Validation validation = validateItems(actualItemIds, plan.getFlattenedItems());
-		if (validation.status != null)
-		{
-			return Assessment.blocked(validation.status, Progress.none(),
-				validation.duplicateItemIds);
-		}
+		Assessment problem = validateItems(actualItemIds, plan.getFlattenedItems());
+		if (problem != null) return problem;
 
 		int currentTabs = leadingTabCount(tabCounts);
-		if (currentTabs < 0)
-		{
-			return Assessment.blocked(Status.UNSTABLE_BANK, Progress.none(), List.of());
-		}
+		if (currentTabs < 0) return Assessment.invalid(Status.UNSTABLE_BANK);
 		int mainStart = sumLeadingCounts(tabCounts, currentTabs);
-		if (mainStart > actualItemIds.length)
-		{
-			return Assessment.blocked(Status.UNSTABLE_BANK, Progress.none(), List.of());
-		}
+		if (mainStart > actualItemIds.length) return Assessment.invalid(Status.UNSTABLE_BANK);
 
 		List<TargetTab> targets = plan.getNumberedTabs();
 		boolean cleanBuckets = isCleanBucketSkeleton(actualItemIds, plan, tabCounts, currentTabs);
 		Move tabReorder = cleanBuckets ? null : firstTabReorder(actualItemIds, targets, tabCounts, currentTabs);
 		if (tabReorder != null)
 			return Assessment.ready(tabReorder, Progress.outsideSorting(Phase.REORDERING, 0, 1));
-		Map<Integer, BankPreviewItem> itemById = itemsById(plan.getFlattenedItems());
-		Map<Integer, Integer> targetTabByItemId = targetTabsByItemId(targets);
-		Move recovery = firstRecoveryMove(actualItemIds, plan, tabCounts, currentTabs,
-			itemById, targetTabByItemId);
-		if (recovery != null)
-		{
-			return Assessment.ready(recovery,
-				Progress.recovering(foreignItemCount(actualItemIds, targets,
-					tabCounts, currentTabs)));
-		}
+		Map<Integer, BankPreviewItem> itemById = new HashMap<>();
+		for (BankPreviewItem item : plan.getFlattenedItems()) itemById.put(item.getItemId(), item);
+		Map<Integer, TargetTab> destinations = new HashMap<>();
+		for (TargetTab target : targets)
+			for (BankPreviewItem item : target.getItems()) destinations.put(item.getItemId(), target);
+
 		if (!cleanBuckets)
 		{
+			Assessment recovery = recoveryAssessment(actualItemIds, plan, tabCounts, currentTabs,
+				itemById, destinations);
+			if (recovery != null) return recovery;
 			if (currentTabs == 0)
 			{
-				return Assessment.blocked(Status.UNSTABLE_BANK, Progress.none(), List.of());
+				return Assessment.invalid(Status.UNSTABLE_BANK);
 			}
 			TargetTab target = currentTabs <= targets.size() ? targets.get(currentTabs - 1) : null;
 			return Assessment.ready(Move.collapseTab(currentTabs, target),
-				Progress.repairing(currentTabs));
+				Progress.outsideSorting(Phase.REPAIRING, 0, currentTabs));
 		}
 
 		if (currentTabs < targets.size())
 		{
 			TargetTab target = targets.get(currentTabs);
-			int sourceSlot = firstMainSourceForItem(actualItemIds, mainStart,
-				target.getItems().get(0).getItemId());
-			if (sourceSlot < 0)
-			{
-				sourceSlot = firstMainSourceForTab(actualItemIds, mainStart,
-					targetTabByItemId, target.getBankTabNumber());
-			}
-			if (sourceSlot < 0)
-			{
-				return Assessment.blocked(Status.UNSTABLE_BANK,
-					Progress.creating(currentTabs, targets.size()), List.of());
-			}
-			return Assessment.ready(Move.dragToNewTab(itemById.get(actualItemIds[sourceSlot]),
-				sourceSlot, target), Progress.creating(currentTabs, targets.size()));
+			int preferred = target.getItems().get(0).getItemId();
+			int slot = firstMainSource(actualItemIds, mainStart, id -> id == preferred);
+			if (slot < 0) slot = firstMainSource(actualItemIds, mainStart, id -> destinations.get(id) == target);
+			Progress creating = Progress.outsideSorting(Phase.CREATING, currentTabs, targets.size());
+			if (slot < 0) return Assessment.blocked(Status.UNSTABLE_BANK, creating, List.of());
+			return Assessment.ready(Move.toTab(MoveType.DRAG_TO_NEW_TAB, itemById.get(actualItemIds[slot]),
+				slot, 0, target), creating);
 		}
 
-		int numberedItemTotal = numberedItemCount(targets);
-		Move appendFriendly = nextAppendFriendlyDistribution(actualItemIds, mainStart,
-			targets, tabCounts, itemById, mode);
-		if (appendFriendly != null)
-		{
-			return Assessment.ready(appendFriendly,
-				Progress.distributing(mainStart, numberedItemTotal));
-		}
+		Progress distribution = Progress.outsideSorting(Phase.DISTRIBUTING, mainStart,
+			plan.getFlattenedItems().size() - plan.getMainItems().size());
+		Move append = nextAppendFriendlyDistribution(actualItemIds, mainStart, targets, tabCounts, itemById, mode);
+		if (append != null) return Assessment.ready(append, distribution);
 		for (int slot = mainStart; slot < actualItemIds.length; slot++)
 		{
-			Integer targetTab = targetTabByItemId.get(actualItemIds[slot]);
-			if (targetTab != null)
-			{
-				TargetTab target = targets.get(targetTab - 1);
-				return Assessment.ready(Move.distributeToTab(itemById.get(actualItemIds[slot]),
-					slot, target), Progress.distributing(mainStart, numberedItemTotal));
-			}
+			int id = actualItemIds[slot];
+			TargetTab target = destinations.get(id);
+			if (target != null)
+				return Assessment.ready(Move.toTab(MoveType.DISTRIBUTE_TO_TAB, itemById.get(id), slot, 0, target), distribution);
 		}
 
 		if (!hasExactSectionMembership(actualItemIds, plan, tabCounts, mainStart))
-		{
-			return Assessment.blocked(Status.UNSTABLE_BANK,
-				Progress.distributing(mainStart, numberedItemTotal), List.of());
-		}
+			return Assessment.blocked(Status.UNSTABLE_BANK, distribution, List.of());
 
 		List<BankPreviewItem> effective = plan.effectiveItems(actualItemIds, tabCounts);
 		int correctPositions = correctPositionCount(actualItemIds, effective);
 		Progress sorting = Progress.sorting(correctPositions, actualItemIds.length, mode,
 			estimatedRemainingSwaps(actualItemIds, effective),
 			minimumRemainingInserts(actualItemIds, plan, mainStart, effective));
-		if (focusTabNumber >= 1 && focusTabNumber <= targets.size())
+		// Serve the viewed tab first, then Main, then the remaining numbered tabs.
+		Set<Integer> order = new LinkedHashSet<>();
+		if (focusTabNumber >= 1 && focusTabNumber <= targets.size()) order.add(focusTabNumber);
+		for (int tab = 0; tab <= targets.size(); tab++) order.add(tab);
+		for (int tab : order)
 		{
-			int focusStart = 0;
-			for (int tabIndex = 0; tabIndex < focusTabNumber - 1; tabIndex++)
-			{
-				focusStart += targets.get(tabIndex).getItems().size();
-			}
-			TargetTab focus = targets.get(focusTabNumber - 1);
-			Move focusMove = nextSectionMove(mode, actualItemIds, focusStart,
-				effective.subList(focusStart, focusStart + focus.getItems().size()),
-				focus.getBankTabNumber(), focus.getBlueprintCategoryNumber(),
-				focus.getCategoryName());
-			if (focusMove != null)
-			{
-				return Assessment.ready(focusMove, sorting);
-			}
-		}
-		Move mainMove = nextSectionMove(mode, actualItemIds, mainStart,
-			effective.subList(mainStart, effective.size()),
-			0, 1, plan.getMainCategoryName());
-		if (mainMove != null)
-		{
-			return Assessment.ready(mainMove, sorting);
-		}
-
-		int sectionStart = 0;
-		for (TargetTab target : targets)
-		{
-			Move tabMove = nextSectionMove(mode, actualItemIds, sectionStart,
-				effective.subList(sectionStart, sectionStart + target.getItems().size()),
-				target.getBankTabNumber(), target.getBlueprintCategoryNumber(),
-				target.getCategoryName());
-			if (tabMove != null)
-			{
-				return Assessment.ready(tabMove, sorting);
-			}
-			sectionStart += target.getItems().size();
+			TargetTab target = tab == 0 ? null : targets.get(tab - 1);
+			int start = tab == 0 ? mainStart : sumLeadingCounts(tabCounts, tab - 1);
+			int end = tab == 0 ? effective.size() : start + tabCounts[tab - 1];
+			Move move = nextSectionMove(mode, actualItemIds, start, effective.subList(start, end),
+				tab, target == null ? 1 : target.getBlueprintCategoryNumber(),
+				target == null ? plan.getMainCategoryName() : target.getCategoryName());
+			if (move != null) return Assessment.ready(move, sorting);
 		}
 
 		return Assessment.blocked(Status.COMPLETE,
@@ -274,63 +216,42 @@ public final class TabRouteAdvisor
 		return true;
 	}
 
-	private static Move firstRecoveryMove(int[] actualItemIds, BankTabPlan plan,
-		int[] tabCounts, int currentTabs, Map<Integer, BankPreviewItem> itemById,
-		Map<Integer, Integer> targetTabByItemId)
+	/** Count all misplaced copies while finding the first one that can be moved safely. */
+	private static Assessment recoveryAssessment(int[] ids, BankTabPlan plan, int[] counts,
+		int currentTabs, Map<Integer, BankPreviewItem> items, Map<Integer, TargetTab> destinations)
 	{
 		List<TargetTab> targets = plan.getNumberedTabs();
-		int sectionStart = 0;
-		for (int sourceIndex = 0; sourceIndex < currentTabs; sourceIndex++)
-		{
-			int sourceCount = tabCounts[sourceIndex];
-			Map<Integer, Integer> sourceTargetCounts = sourceIndex < targets.size()
-				? itemCounts(targets.get(sourceIndex).getItems())
-				: java.util.Collections.emptyMap();
-			for (int slot = sectionStart; slot < sectionStart + sourceCount; slot++)
-			{
-				int itemId = actualItemIds[slot];
-				if (decrementItemCount(sourceTargetCounts, itemId) || sourceCount <= 1)
-				{
-					continue;
-				}
-				Integer targetTab = targetTabByItemId.get(itemId);
-				BankPreviewItem item = itemById.get(itemId);
-				if (targetTab == null)
-				{
-					return Move.returnToMain(item, slot, sourceIndex + 1,
-						plan.getMainCategoryName());
-				}
-				if (targetTab <= currentTabs)
-				{
-					return Move.transferToTab(item, slot, sourceIndex + 1,
-						targets.get(targetTab - 1));
-				}
-			}
-			sectionStart += sourceCount;
-		}
-		return null;
-	}
-
-	private static int foreignItemCount(int[] actualItemIds, List<TargetTab> targets,
-		int[] tabCounts, int currentTabs)
-	{
+		// Recovery cannot create a missing tab or seed one from Main. Collapse first
+		// when no sequence of transfers between the current tabs can repair them.
+		if (currentTabs > targets.size()) return null;
+		Set<Integer> numbered = new HashSet<>();
+		Move first = null;
 		int foreign = 0;
-		int sectionStart = 0;
-		for (int tabIndex = 0; tabIndex < currentTabs; tabIndex++)
+		int slot = 0;
+		for (int tab = 0; tab < currentTabs; tab++)
 		{
-			Map<Integer, Integer> targetCounts = tabIndex < targets.size()
-				? itemCounts(targets.get(tabIndex).getItems())
-				: java.util.Collections.emptyMap();
-			for (int slot = sectionStart; slot < sectionStart + tabCounts[tabIndex]; slot++)
+			Map<Integer, Integer> remaining = tab < targets.size()
+				? itemCounts(targets.get(tab).getItems()) : Map.of();
+			int end = slot + counts[tab];
+			for (; slot < end; slot++)
 			{
-				if (!decrementItemCount(targetCounts, actualItemIds[slot]))
-				{
-					foreign++;
-				}
+				int id = ids[slot];
+				numbered.add(id);
+				if (decrementItemCount(remaining, id)) continue;
+				foreign++;
+				TargetTab target = destinations.get(id);
+				if (target != null && target.getBankTabNumber() > currentTabs) return null;
+				if (first != null || counts[tab] <= 1) continue;
+				if (target == null)
+					first = Move.returnToMain(items.get(id), slot, tab + 1, plan.getMainCategoryName());
+				else
+					first = Move.toTab(MoveType.TRANSFER_TO_TAB, items.get(id), slot, tab + 1, target);
 			}
-			sectionStart += tabCounts[tabIndex];
 		}
-		return foreign;
+		if (first == null) return null;
+		for (int tab = 0; tab < currentTabs; tab++)
+			if (targets.get(tab).getItems().stream().noneMatch(item -> numbered.contains(item.getItemId()))) return null;
+		return Assessment.ready(first, Progress.outsideSorting(Phase.RECOVERING, 0, foreign));
 	}
 
 	private static boolean hasExactSectionMembership(int[] actualItemIds, BankTabPlan plan,
@@ -443,13 +364,9 @@ public final class TabRouteAdvisor
 			int appendItemId = mode == RearrangeMode.INSERT || hasRepeatedItemIds(target.getItems())
 				? firstMissingTargetItemId(actualItemIds, sectionStart, count, target.getItems())
 				: cycleClosingAppendItemId(actualItemIds, sectionStart, count, target.getItems());
-			int sourceSlot = firstMainSourceForItem(actualItemIds, mainStart,
-				appendItemId);
+			int sourceSlot = firstMainSource(actualItemIds, mainStart, id -> id == appendItemId);
 			if (sourceSlot >= 0)
-			{
-				return Move.distributeToTab(itemById.get(actualItemIds[sourceSlot]),
-					sourceSlot, target);
-			}
+				return Move.toTab(MoveType.DISTRIBUTE_TO_TAB, itemById.get(appendItemId), sourceSlot, 0, target);
 			sectionStart += count;
 		}
 		return null;
@@ -524,14 +441,15 @@ public final class TabRouteAdvisor
 		}
 	}
 
-	private static Validation validateItems(int[] actualItemIds, List<BankPreviewItem> plannedItems)
+	/** Returns a blocking assessment, or null when the contents match. */
+	private static Assessment validateItems(int[] actualItemIds, List<BankPreviewItem> plannedItems)
 	{
 		Map<Integer, Integer> plannedCounts = new HashMap<>();
 		for (BankPreviewItem item : plannedItems)
 		{
 			if (item == null || item.isBlank() || item.getItemId() <= 0)
 			{
-				return Validation.blocked(Status.UNSUPPORTED_PLAN, List.of());
+				return Assessment.invalid(Status.UNSUPPORTED_PLAN);
 			}
 			plannedCounts.merge(item.getItemId(), 1, Integer::sum);
 		}
@@ -541,66 +459,20 @@ public final class TabRouteAdvisor
 		{
 			if (itemId <= 0)
 			{
-				return Validation.blocked(Status.UNSTABLE_BANK, List.of());
+				return Assessment.invalid(Status.UNSTABLE_BANK);
 			}
 			actualCounts.merge(itemId, 1, Integer::sum);
 		}
-		if (actualItemIds.length == plannedItems.size() && actualCounts.equals(plannedCounts))
-		{
-			return Validation.valid();
-		}
-		List<Integer> duplicates = ItemOccurrenceMatcher.excessRepeatedItemIds(
-			actualCounts, plannedCounts);
-		return duplicates.isEmpty()
-			? Validation.blocked(Status.RESCAN_REQUIRED, List.of())
-			: Validation.blocked(Status.DUPLICATE_ITEMS, duplicates);
+		if (actualCounts.equals(plannedCounts)) return null;
+		List<Integer> duplicates = ItemOccurrenceMatcher.excessRepeatedItemIds(actualCounts, plannedCounts);
+		return duplicates.isEmpty() ? Assessment.invalid(Status.RESCAN_REQUIRED)
+			: Assessment.blocked(Status.DUPLICATE_ITEMS, Progress.none(), duplicates);
 	}
 
-	private static Map<Integer, BankPreviewItem> itemsById(List<BankPreviewItem> items)
+	private static int firstMainSource(int[] ids, int start, java.util.function.IntPredicate matches)
 	{
-		Map<Integer, BankPreviewItem> result = new HashMap<>();
-		for (BankPreviewItem item : items)
-		{
-			result.put(item.getItemId(), item);
-		}
-		return result;
-	}
-
-	private static Map<Integer, Integer> targetTabsByItemId(List<TargetTab> targets)
-	{
-		Map<Integer, Integer> result = new HashMap<>();
-		for (TargetTab target : targets)
-		{
-			for (BankPreviewItem item : target.getItems())
-			{
-				result.put(item.getItemId(), target.getBankTabNumber());
-			}
-		}
-		return result;
-	}
-
-	private static int firstMainSourceForTab(int[] actualItemIds, int mainStart,
-		Map<Integer, Integer> targetTabByItemId, int targetTab)
-	{
-		for (int slot = mainStart; slot < actualItemIds.length; slot++)
-		{
-			if (Integer.valueOf(targetTab).equals(targetTabByItemId.get(actualItemIds[slot])))
-			{
-				return slot;
-			}
-		}
-		return -1;
-	}
-
-	private static int firstMainSourceForItem(int[] actualItemIds, int mainStart, int itemId)
-	{
-		for (int slot = mainStart; slot < actualItemIds.length; slot++)
-		{
-			if (actualItemIds[slot] == itemId)
-			{
-				return slot;
-			}
-		}
+		for (int slot = start; slot < ids.length; slot++)
+			if (matches.test(ids[slot])) return slot;
 		return -1;
 	}
 
@@ -633,16 +505,6 @@ public final class TabRouteAdvisor
 			}
 		}
 		return actualItemIds.length - cycles;
-	}
-
-	private static int numberedItemCount(List<TargetTab> targets)
-	{
-		int count = 0;
-		for (TargetTab target : targets)
-		{
-			count += target.getItems().size();
-		}
-		return count;
 	}
 
 	private static int correctPositionCount(int[] actualItemIds, List<BankPreviewItem> targetItems)
@@ -753,6 +615,12 @@ public final class TabRouteAdvisor
 		public Assessment assess(int[] actualItemIds, BankTabPlan plan, int[] tabCounts,
 			int tickCount, int focusTabNumber, RearrangeMode mode)
 		{
+			return assess(actualItemIds, plan, tabCounts, tickCount, focusTabNumber, mode, true);
+		}
+
+		public Assessment assess(int[] actualItemIds, BankTabPlan plan, int[] tabCounts,
+			int tickCount, int focusTabNumber, RearrangeMode mode, boolean verifyMove)
+		{
 			Objects.requireNonNull(actualItemIds, "actualItemIds");
 			Objects.requireNonNull(plan, "plan");
 			Objects.requireNonNull(tabCounts, "tabCounts");
@@ -782,7 +650,7 @@ public final class TabRouteAdvisor
 				return pinnedAssessment;
 			}
 
-			if (pinnedAssessment != null)
+			if (verifyMove && pinnedAssessment != null)
 			{
 				if (pinnedAssessment.getStatus() != Status.READY
 					|| !transitionMatches(pinnedActualItemIds, pinnedTabCounts,
@@ -803,11 +671,9 @@ public final class TabRouteAdvisor
 			if (!Arrays.equals(pendingActualItemIds, actualItemIds)
 				|| !Arrays.equals(pendingTabCounts, tabCounts))
 			{
-				pendingActualItemIds = Arrays.copyOf(actualItemIds, actualItemIds.length);
-				pendingTabCounts = Arrays.copyOf(tabCounts, tabCounts.length);
+				pendingActualItemIds = actualItemIds.clone();
+				pendingTabCounts = tabCounts.clone();
 				pendingSinceTick = tickCount;
-				return Assessment.blocked(Status.WAITING_FOR_BANK,
-					pinnedAssessment.getProgress(), List.of());
 			}
 			if (tickCount <= pendingSinceTick)
 			{
@@ -831,7 +697,7 @@ public final class TabRouteAdvisor
 						&& changesOnlyKeptOrder(pinnedActualItemIds, actualItemIds, plan, tabCounts)))
 			{
 				pin(actualItemIds, tabCounts, alternative);
-				return alternative;
+				return pinnedAssessment;
 			}
 			return Assessment.blocked(Status.MANUAL_RECOVERY_REQUIRED,
 				pinnedAssessment.getProgress(), List.of());
@@ -852,9 +718,19 @@ public final class TabRouteAdvisor
 
 		private void pin(int[] actualItemIds, int[] tabCounts, Assessment assessment)
 		{
-			pinnedActualItemIds = Arrays.copyOf(actualItemIds, actualItemIds.length);
-			pinnedTabCounts = Arrays.copyOf(tabCounts, tabCounts.length);
+			pinnedActualItemIds = actualItemIds.clone();
+			pinnedTabCounts = tabCounts.clone();
 			pinnedFocusTab = focusTabNumber;
+			// A fresh assessment knows only the remaining misplaced items.
+			// Carry the session total across accepted snapshots in this recovery phase.
+			Progress current = assessment.getProgress();
+			if (current.getPhase() == Phase.RECOVERING && pinnedAssessment != null
+				&& pinnedAssessment.getProgress().getPhase() == Phase.RECOVERING)
+			{
+				int total = Math.max(pinnedAssessment.getProgress().getTotal(), current.getTotal());
+				assessment = Assessment.ready(assessment.getMove().get(),
+					Progress.outsideSorting(Phase.RECOVERING, total - current.getTotal(), total));
+			}
 			pinnedAssessment = assessment;
 			clearPending();
 		}
@@ -915,8 +791,8 @@ public final class TabRouteAdvisor
 		if (afterTabs == beforeTabs + 1)
 		{
 			return beforeTabs < afterCounts.length && afterCounts[beforeTabs] == 1
-				&& matchesCreate(beforeItems, beforeCounts, afterItems, afterCounts,
-					afterItems[sumLeadingCounts(afterCounts, beforeTabs)], beforeTabs + 1);
+				&& matchesTabMove(beforeItems, beforeCounts, afterItems, afterCounts,
+					afterItems[sumLeadingCounts(afterCounts, beforeTabs)], -1, beforeTabs, true);
 		}
 		for (int tab = 1; tab < beforeTabs; tab++)
 			if (matchesTabReorder(beforeItems, beforeCounts, afterItems, afterCounts, tab, tab + 1)) return true;
@@ -947,11 +823,9 @@ public final class TabRouteAdvisor
 			Map<Integer, Integer> after = tabSectionCounts(afterItems, afterCounts, changed);
 			Integer itemId = increased >= 0 ? singleCountDifference(before, after) : singleCountDifference(after, before);
 			return itemId != null && matchesTabMove(beforeItems, beforeCounts, afterItems, afterCounts,
-				itemId, decreased, increased);
+				itemId, decreased, increased, false);
 		}
-		return mode == RearrangeMode.INSERT
-			? matchesAnyInsert(beforeItems, beforeCounts, afterItems)
-			: matchesAnySwap(beforeItems, afterItems);
+		return matchesGridChange(beforeItems, afterItems, beforeCounts, mode);
 	}
 
 	private static boolean hasValidSectionBounds(int[] items, int[] counts)
@@ -960,69 +834,23 @@ public final class TabRouteAdvisor
 		return tabs >= 0 && sumLeadingCounts(counts, tabs) <= items.length;
 	}
 
-	private static boolean matchesAnySwap(int[] beforeItems, int[] afterItems)
+	/** The first and last differences bound either a swap or one rotated interval. */
+	private static boolean matchesGridChange(int[] before, int[] after, int[] counts, RearrangeMode mode)
 	{
-		int first = -1;
-		int second = -1;
-		for (int slot = 0; slot < beforeItems.length; slot++)
-		{
-			if (beforeItems[slot] == afterItems[slot])
-			{
-				continue;
-			}
-			if (first < 0)
-			{
-				first = slot;
-			}
-			else if (second < 0)
-			{
-				second = slot;
-			}
-			else
-			{
-				return false;
-			}
-		}
-		return first >= 0 && second >= 0
-			&& beforeItems[first] == afterItems[second]
-			&& beforeItems[second] == afterItems[first];
-	}
+		int first = Arrays.mismatch(before, after);
+		if (first < 0) return false;
+		int last = before.length - 1;
+		while (before[last] == after[last]) last--;
+		if (first == last) return false;
+		if (mode == RearrangeMode.SWAP)
+			return before[first] == after[last] && before[last] == after[first]
+				&& Arrays.equals(before, first + 1, last, after, first + 1, last);
 
-	/**
-	 * Recognises one insert drag: a single item lifted out and dropped back
-	 * elsewhere, which rotates every slot in between by one. The rotated window
-	 * must stay inside one section, otherwise the drag moved an item between
-	 * tabs and the tab counts would have changed.
-	 */
-	private static boolean matchesAnyInsert(int[] beforeItems, int[] beforeCounts,
-		int[] afterItems)
-	{
-		if (beforeItems.length != afterItems.length)
-		{
-			return false;
-		}
-		int first = -1;
-		int last = -1;
-		for (int slot = 0; slot < beforeItems.length; slot++)
-		{
-			if (beforeItems[slot] == afterItems[slot])
-			{
-				continue;
-			}
-			if (first < 0)
-			{
-				first = slot;
-			}
-			last = slot;
-		}
-		if (first < 0 || !sameSection(beforeCounts, beforeItems.length, first, last))
-		{
-			return false;
-		}
-		return Arrays.equals(afterItems, SectionInsertPlanner.applyInsert(beforeItems, first, last))
-			|| Arrays.equals(afterItems, SectionInsertPlanner.applyInsert(beforeItems, last, first));
+		// Inserting across sections would also have changed the tab counts.
+		return sameSection(counts, before.length, first, last)
+			&& (Arrays.equals(after, SectionInsertPlanner.applyInsert(before, first, last))
+				|| Arrays.equals(after, SectionInsertPlanner.applyInsert(before, last, first)));
 	}
-
 	/** True when both slots fall inside the same tab section or both inside main. */
 	private static boolean sameSection(int[] counts, int itemCount, int firstSlot, int lastSlot)
 	{
@@ -1077,24 +905,25 @@ public final class TabRouteAdvisor
 				return matchesCollapse(beforeItems, beforeCounts,
 					afterItems, afterCounts, move.getTargetTab());
 			case DRAG_TO_NEW_TAB:
-				return matchesCreate(beforeItems, beforeCounts,
-					afterItems, afterCounts, move.getItemId(), move.getTargetTab());
 			case DISTRIBUTE_TO_TAB:
-				return matchesTabMove(beforeItems, beforeCounts, afterItems, afterCounts,
-					move.getItemId(), -1, move.getTargetTab() - 1);
 			case TRANSFER_TO_TAB:
-				return move.getSourceTab() > 0 && move.getTargetTab() > 0
-					&& matchesTabMove(beforeItems, beforeCounts, afterItems, afterCounts,
-						move.getItemId(), move.getSourceTab() - 1, move.getTargetTab() - 1);
 			case RETURN_TO_MAIN:
-				return move.getSourceTab() > 0 && matchesTabMove(beforeItems, beforeCounts,
-					afterItems, afterCounts, move.getItemId(), move.getSourceTab() - 1, -1);
+				// Move stores Main as zero. The section matcher uses -1.
+				return matchesTabMove(beforeItems, beforeCounts, afterItems, afterCounts,
+					move.getItemId(), move.getSourceTab() - 1, move.getTargetTab() - 1,
+					move.getType() == MoveType.DRAG_TO_NEW_TAB);
 			case SWAP_SECTION:
-				return matchesSwap(beforeItems, beforeCounts,
-					afterItems, afterCounts, move);
 			case INSERT_SECTION:
-				return matchesInsert(beforeItems, beforeCounts,
-					afterItems, afterCounts, move);
+				if (!Arrays.equals(beforeCounts, afterCounts) || beforeItems.length != afterItems.length)
+					return false;
+				int from = move.getFromSlot(), to = move.getToSlot();
+				if (from < 0 || from >= beforeItems.length || to < 0 || to >= beforeItems.length) return false;
+				if (move.getType() == MoveType.INSERT_SECTION)
+					return Arrays.equals(afterItems, SectionInsertPlanner.applyInsert(beforeItems, from, to));
+				int[] swapped = beforeItems.clone();
+				swapped[from] = beforeItems[to];
+				swapped[to] = beforeItems[from];
+				return Arrays.equals(swapped, afterItems);
 			default:
 				return false;
 		}
@@ -1122,20 +951,6 @@ public final class TabRouteAdvisor
 		return true;
 	}
 
-	private static boolean matchesInsert(int[] beforeItems, int[] beforeCounts,
-		int[] afterItems, int[] afterCounts, Move move)
-	{
-		if (!Arrays.equals(beforeCounts, afterCounts)
-			|| beforeItems.length != afterItems.length
-			|| move.getFromSlot() < 0 || move.getFromSlot() >= beforeItems.length
-			|| move.getToSlot() < 0 || move.getToSlot() >= beforeItems.length)
-		{
-			return false;
-		}
-		return Arrays.equals(afterItems, SectionInsertPlanner.applyInsert(beforeItems,
-			move.getFromSlot(), move.getToSlot()));
-	}
-
 	private static boolean matchesCollapse(int[] beforeItems, int[] beforeCounts,
 		int[] afterItems, int[] afterCounts, int targetTab)
 	{
@@ -1147,136 +962,47 @@ public final class TabRouteAdvisor
 		{
 			return false;
 		}
-		int preservedPrefixSize = 0;
-		for (int index = 0; index < targetIndex; index++)
+		for (int index = 0; index < afterCounts.length; index++)
+			if (afterCounts[index] != (index < targetIndex ? beforeCounts[index] : 0)) return false;
+		int end = sumLeadingCounts(beforeCounts, targetIndex);
+		return end <= beforeItems.length && Arrays.equals(beforeItems, 0, end, afterItems, 0, end);
+	}
+
+	/** A new tab is a transfer from Main into the next empty numbered section. */
+	private static boolean matchesTabMove(int[] before, int[] counts, int[] after, int[] afterCounts,
+		int itemId, int source, int target, boolean creating)
+	{
+		int tabs = leadingTabCount(counts);
+		if (tabs < 0 || counts.length != afterCounts.length || before.length != after.length
+			|| source < -1 || source >= tabs || source == target || source >= 0 && counts[source] <= 1)
+			return false;
+		if (creating)
 		{
-			if (afterCounts[index] != beforeCounts[index])
-			{
-				return false;
-			}
-			preservedPrefixSize += beforeCounts[index];
+			if (source != -1 || target != tabs || tabs == counts.length) return false;
 		}
-		for (int index = targetIndex; index < afterCounts.length; index++)
+		else if (target < -1 || target >= tabs) return false;
+
+		for (int i = 0; i < counts.length; i++)
+			if (afterCounts[i] != counts[i] + (i == target ? 1 : 0) - (i == source ? 1 : 0)) return false;
+		if (!hasValidSectionBounds(before, counts) || !hasValidSectionBounds(after, afterCounts)) return false;
+
+		// Check every section, including Main and any newly created tab, with duplicate counts.
+		int afterTabs = leadingTabCount(afterCounts);
+		for (int i = -1; i < afterTabs; i++)
 		{
-			if (afterCounts[index] != 0)
-			{
-				return false;
-			}
-		}
-		for (int slot = 0; slot < preservedPrefixSize; slot++)
-		{
-			if (beforeItems[slot] != afterItems[slot])
-			{
-				return false;
-			}
+			Map<Integer, Integer> expected = tabSectionCounts(before, counts, i);
+			if (i == source && !decrementItemCount(expected, itemId)) return false;
+			if (i == target) expected.merge(itemId, 1, Integer::sum);
+			if (!expected.equals(tabSectionCounts(after, afterCounts, i))) return false;
 		}
 		return true;
-	}
-
-	private static boolean matchesCreate(int[] beforeItems, int[] beforeCounts,
-		int[] afterItems, int[] afterCounts, int itemId, int targetTab)
-	{
-		int targetIndex = targetTab - 1;
-		if (!sameItemCounts(beforeItems, afterItems)
-			|| beforeCounts.length != afterCounts.length
-			|| targetIndex < 0 || targetIndex >= beforeCounts.length)
-		{
-			return false;
-		}
-		for (int index = 0; index < beforeCounts.length; index++)
-		{
-			int expected = index < targetIndex ? beforeCounts[index]
-				: index == targetIndex ? 1 : 0;
-			if (afterCounts[index] != expected || index >= targetIndex && beforeCounts[index] != 0)
-			{
-				return false;
-			}
-		}
-		int afterStart = sumLeadingCounts(afterCounts, targetIndex);
-		if (afterItems[afterStart] != itemId)
-		{
-			return false;
-		}
-		return lowerSectionsUnchanged(beforeItems, beforeCounts, afterItems, afterCounts,
-			targetIndex) && mainLostOnly(beforeItems, beforeCounts, afterItems, afterCounts,
-			itemId);
-	}
-
-	private static boolean matchesSwap(int[] beforeItems, int[] beforeCounts,
-		int[] afterItems, int[] afterCounts, Move move)
-	{
-		if (!Arrays.equals(beforeCounts, afterCounts)
-			|| beforeItems.length != afterItems.length
-			|| move.getFromSlot() < 0 || move.getFromSlot() >= beforeItems.length
-			|| move.getToSlot() < 0 || move.getToSlot() >= beforeItems.length)
-		{
-			return false;
-		}
-		int[] expected = Arrays.copyOf(beforeItems, beforeItems.length);
-		int temporary = expected[move.getFromSlot()];
-		expected[move.getFromSlot()] = expected[move.getToSlot()];
-		expected[move.getToSlot()] = temporary;
-		return Arrays.equals(expected, afterItems);
-	}
-
-	private static boolean matchesTabMove(int[] beforeItems, int[] beforeCounts,
-		int[] afterItems, int[] afterCounts, int itemId, int source, int target)
-	{
-		int tabs = leadingTabCount(beforeCounts);
-		if (!sameItemCounts(beforeItems, afterItems) || beforeCounts.length != afterCounts.length
-			|| tabs < 0 || leadingTabCount(afterCounts) != tabs || source < -1 || source >= tabs
-			|| target < -1 || target >= tabs || source == target || source >= 0 && beforeCounts[source] <= 1) return false;
-		for (int index = 0; index < beforeCounts.length; index++)
-			if (afterCounts[index] != beforeCounts[index] + (index == target ? 1 : 0) - (index == source ? 1 : 0)) return false;
-		for (int index = 0; index <= tabs; index++)
-		{
-			Map<Integer, Integer> expected = index == tabs ? mainSectionCounts(beforeItems, beforeCounts)
-				: tabSectionCounts(beforeItems, beforeCounts, index);
-			if ((index == tabs ? source == -1 : source == index) && !decrementItemCount(expected, itemId)) return false;
-			if (index == tabs ? target == -1 : target == index) expected.merge(itemId, 1, Integer::sum);
-			Map<Integer, Integer> actual = index == tabs ? mainSectionCounts(afterItems, afterCounts)
-				: tabSectionCounts(afterItems, afterCounts, index);
-			if (!expected.equals(actual)) return false;
-		}
-		return true;
-	}
-
-	private static boolean lowerSectionsUnchanged(int[] beforeItems, int[] beforeCounts,
-		int[] afterItems, int[] afterCounts, int sectionLimit)
-	{
-		for (int index = 0; index < sectionLimit; index++)
-		{
-			if (!tabSectionCounts(beforeItems, beforeCounts, index)
-				.equals(tabSectionCounts(afterItems, afterCounts, index)))
-			{
-				return false;
-			}
-		}
-		return true;
-	}
-
-	private static boolean mainLostOnly(int[] beforeItems, int[] beforeCounts,
-		int[] afterItems, int[] afterCounts, int itemId)
-	{
-		Map<Integer, Integer> expectedMain = mainSectionCounts(beforeItems, beforeCounts);
-		if (!decrementItemCount(expectedMain, itemId))
-		{
-			return false;
-		}
-		return expectedMain.equals(mainSectionCounts(afterItems, afterCounts));
 	}
 
 	private static Map<Integer, Integer> tabSectionCounts(int[] items, int[] counts, int tabIndex)
 	{
+		if (tabIndex < 0) return sectionCounts(items, sumLeadingCounts(counts, counts.length), items.length);
 		int start = sumLeadingCounts(counts, tabIndex);
 		return sectionCounts(items, start, start + counts[tabIndex]);
-	}
-
-	private static Map<Integer, Integer> mainSectionCounts(int[] items, int[] counts)
-	{
-		int tabs = leadingTabCount(counts);
-		int start = tabs < 0 ? items.length : sumLeadingCounts(counts, tabs);
-		return sectionCounts(items, start, items.length);
 	}
 
 	private static boolean decrementItemCount(Map<Integer, Integer> counts, int itemId)
@@ -1395,22 +1121,10 @@ public final class TabRouteAdvisor
 				-1, -1, tabNumber, tabNumber, blueprintNumber, categoryName);
 		}
 
-		private static Move dragToNewTab(BankPreviewItem item, int sourceSlot, TargetTab target)
+		private static Move toTab(MoveType type, BankPreviewItem item, int sourceSlot, int sourceTab, TargetTab target)
 		{
-			return itemMove(MoveType.DRAG_TO_NEW_TAB, item, sourceSlot, target);
-		}
-
-		private static Move distributeToTab(BankPreviewItem item, int sourceSlot, TargetTab target)
-		{
-			return itemMove(MoveType.DISTRIBUTE_TO_TAB, item, sourceSlot, target);
-		}
-
-		private static Move transferToTab(BankPreviewItem item, int sourceSlot,
-			int sourceTab, TargetTab target)
-		{
-			return new Move(MoveType.TRANSFER_TO_TAB, item.getItemId(), item.getDisplayName(),
-				sourceSlot, -1, sourceTab, target.getBankTabNumber(),
-				target.getBlueprintCategoryNumber(), target.getCategoryName());
+			return new Move(type, item.getItemId(), item.getDisplayName(), sourceSlot, -1,
+				sourceTab, target.getBankTabNumber(), target.getBlueprintCategoryNumber(), target.getCategoryName());
 		}
 
 		private static Move returnToMain(BankPreviewItem item, int sourceSlot,
@@ -1418,14 +1132,6 @@ public final class TabRouteAdvisor
 		{
 			return new Move(MoveType.RETURN_TO_MAIN, item.getItemId(), item.getDisplayName(),
 				sourceSlot, -1, sourceTab, 0, 1, mainCategoryName);
-		}
-
-		private static Move itemMove(MoveType type, BankPreviewItem item,
-			int sourceSlot, TargetTab target)
-		{
-			return new Move(type, item.getItemId(), item.getDisplayName(), sourceSlot,
-				-1, 0, target.getBankTabNumber(), target.getBlueprintCategoryNumber(),
-				target.getCategoryName());
 		}
 
 		private static Move swapSection(BankPreviewItem item, int sourceSlot,
@@ -1523,6 +1229,11 @@ public final class TabRouteAdvisor
 				List.of());
 		}
 
+		private static Assessment invalid(Status status)
+		{
+			return blocked(status, Progress.none(), List.of());
+		}
+
 		private static Assessment blocked(Status status, Progress progress,
 			List<Integer> duplicateItemIds)
 		{
@@ -1573,26 +1284,6 @@ public final class TabRouteAdvisor
 		private static Progress none()
 		{
 			return outsideSorting(Phase.REPAIRING, 0, 0);
-		}
-
-		private static Progress recovering(int foreignItems)
-		{
-			return outsideSorting(Phase.RECOVERING, 0, foreignItems);
-		}
-
-		private static Progress repairing(int tabs)
-		{
-			return outsideSorting(Phase.REPAIRING, 0, tabs);
-		}
-
-		private static Progress creating(int created, int total)
-		{
-			return outsideSorting(Phase.CREATING, created, total);
-		}
-
-		private static Progress distributing(int placed, int total)
-		{
-			return outsideSorting(Phase.DISTRIBUTING, placed, total);
 		}
 
 		private static Progress outsideSorting(Phase phase, int completed, int total)
@@ -1654,29 +1345,6 @@ public final class TabRouteAdvisor
 		public int getPercent()
 		{
 			return total == 0 ? phase == Phase.COMPLETE ? 100 : 0 : completed * 100 / total;
-		}
-	}
-
-	private static final class Validation
-	{
-		private final Status status;
-		private final List<Integer> duplicateItemIds;
-
-		private Validation(Status status, List<Integer> duplicateItemIds)
-		{
-			this.status = status;
-			this.duplicateItemIds = List.copyOf(
-				Objects.requireNonNull(duplicateItemIds, "duplicateItemIds"));
-		}
-
-		private static Validation valid()
-		{
-			return new Validation(null, List.of());
-		}
-
-		private static Validation blocked(Status status, List<Integer> duplicateItemIds)
-		{
-			return new Validation(Objects.requireNonNull(status, "status"), duplicateItemIds);
 		}
 	}
 }

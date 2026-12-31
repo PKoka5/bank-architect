@@ -1,5 +1,6 @@
 package com.pkoka5.ironmanbankarchitect;
 
+import com.pkoka5.ironmanbankarchitect.guide.RearrangeMode;
 import com.pkoka5.ironmanbankarchitect.organize.*;
 import net.runelite.client.config.*;
 
@@ -79,6 +80,30 @@ public interface IronmanBankArchitectConfig extends Config
 		position = 8
 	)
 	String cluesSection = "Clues & cosmetics";
+
+	@ConfigItem(
+		keyName = "autoRearrange",
+		section = guidanceSection,
+		position = 5,
+		name = "Auto rearrange guidance",
+		description = "With next manual move enabled, recommend the fewest estimated drags plus one click to switch modes."
+	)
+	default boolean autoRearrange()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "preferredRearrangeMode",
+		section = guidanceSection,
+		position = 6,
+		name = "Auto tie preference",
+		description = "Mode to recommend when the estimated totals including the switch click are equal."
+	)
+	default RearrangeMode preferredRearrangeMode()
+	{
+		return RearrangeMode.SWAP;
+	}
 
 	@ConfigItem(
 		keyName = "suggestNextMove",

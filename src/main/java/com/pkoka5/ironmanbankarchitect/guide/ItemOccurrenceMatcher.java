@@ -22,27 +22,7 @@ final class ItemOccurrenceMatcher
 	static int[] targetOffsets(int[] actualItemIds, int sectionStart,
 		List<BankPreviewItem> targetItems)
 	{
-		int size = targetItems.size();
-		if (sectionStart < 0 || size == 0 || sectionStart + size > actualItemIds.length)
-		{
-			return null;
-		}
-
-		int[] targetOffsets = new int[size];
-		boolean[] assignedCurrent = new boolean[size];
-		boolean[] assignedTarget = new boolean[size];
-		for (int offset = 0; offset < size; offset++)
-		{
-			if (actualItemIds[sectionStart + offset] == targetItems.get(offset).getItemId())
-			{
-				targetOffsets[offset] = offset;
-				assignedCurrent[offset] = true;
-				assignedTarget[offset] = true;
-			}
-		}
-
-		return fillRemainingOffsets(actualItemIds, sectionStart, targetItems,
-			targetOffsets, assignedCurrent, assignedTarget);
+		return match(actualItemIds, sectionStart, targetItems, false);
 	}
 
 	/**
@@ -53,14 +33,44 @@ final class ItemOccurrenceMatcher
 	static int[] orderedTargetOffsets(int[] actualItemIds, int sectionStart,
 		List<BankPreviewItem> targetItems)
 	{
-		int size = targetItems.size();
-		if (sectionStart < 0 || size == 0 || sectionStart + size > actualItemIds.length)
-		{
-			return null;
-		}
+		return match(actualItemIds, sectionStart, targetItems, true);
+	}
 
-		if (targetItems.stream().map(BankPreviewItem::getItemId).distinct().count() == size)
-			return targetOffsets(actualItemIds, sectionStart, targetItems);
+	private static int[] match(int[] ids, int start, List<BankPreviewItem> items, boolean ordered)
+	{
+		int size = items.size();
+		if (start < 0 || size == 0 || start > ids.length - size) return null;
+		int[] offsets = new int[size];
+		Arrays.fill(offsets, -1);
+		boolean[] reserved = new boolean[size];
+		if (ordered && items.stream().map(BankPreviewItem::getItemId).distinct().count() < size)
+			reserveSubsequence(ids, start, items, offsets, reserved);
+		else
+			for (int i = 0; i < size; i++)
+				if (ids[start + i] == items.get(i).getItemId())
+				{
+					offsets[i] = i;
+					reserved[i] = true;
+				}
+
+		// Every reservation pairs one current slot and one target slot.
+		Map<Integer, Deque<Integer>> available = new HashMap<>();
+		for (int i = 0; i < size; i++)
+			if (!reserved[i]) available.computeIfAbsent(items.get(i).getItemId(), id -> new ArrayDeque<>()).add(i);
+		for (int i = 0; i < size; i++)
+		{
+			if (offsets[i] >= 0) continue;
+			Deque<Integer> copies = available.get(ids[start + i]);
+			if (copies == null || copies.isEmpty()) return null;
+			offsets[i] = copies.removeFirst();
+		}
+		return offsets;
+	}
+
+	private static void reserveSubsequence(int[] actualItemIds, int sectionStart,
+		List<BankPreviewItem> targetItems, int[] targetOffsets, boolean[] assignedTarget)
+	{
+		int size = targetItems.size();
 		int[][] commonSuffixLengths = new int[size + 1][size + 1];
 		for (int current = size - 1; current >= 0; current--)
 		{
@@ -80,19 +90,13 @@ final class ItemOccurrenceMatcher
 			}
 		}
 
-		int[] targetOffsets = new int[size];
-		boolean[] assignedCurrent = new boolean[size];
-		boolean[] assignedTarget = new boolean[size];
 		int current = 0;
 		int target = 0;
 		while (current < size && target < size)
 		{
-			if (actualItemIds[sectionStart + current] == targetItems.get(target).getItemId()
-				&& commonSuffixLengths[current][target]
-					== commonSuffixLengths[current + 1][target + 1] + 1)
+			if (actualItemIds[sectionStart + current] == targetItems.get(target).getItemId())
 			{
 				targetOffsets[current] = target;
-				assignedCurrent[current] = true;
 				assignedTarget[target] = true;
 				current++;
 				target++;
@@ -107,47 +111,6 @@ final class ItemOccurrenceMatcher
 				target++;
 			}
 		}
-
-		return fillRemainingOffsets(actualItemIds, sectionStart, targetItems,
-			targetOffsets, assignedCurrent, assignedTarget);
-	}
-
-	private static int[] fillRemainingOffsets(int[] actualItemIds, int sectionStart,
-		List<BankPreviewItem> targetItems, int[] targetOffsets,
-		boolean[] assignedCurrent, boolean[] assignedTarget)
-	{
-		int size = targetItems.size();
-		Map<Integer, ArrayDeque<Integer>> targetsByItemId = new HashMap<>();
-		for (int offset = 0; offset < size; offset++)
-		{
-			if (!assignedTarget[offset])
-			{
-				targetsByItemId.computeIfAbsent(targetItems.get(offset).getItemId(),
-					ignored -> new ArrayDeque<>()).addLast(offset);
-			}
-		}
-
-		for (int offset = 0; offset < size; offset++)
-		{
-			if (assignedCurrent[offset])
-			{
-				continue;
-			}
-			ArrayDeque<Integer> targets = targetsByItemId.get(actualItemIds[sectionStart + offset]);
-			if (targets == null || targets.isEmpty())
-			{
-				return null;
-			}
-			targetOffsets[offset] = targets.removeFirst();
-		}
-		for (ArrayDeque<Integer> targets : targetsByItemId.values())
-		{
-			if (!targets.isEmpty())
-			{
-				return null;
-			}
-		}
-		return targetOffsets;
 	}
 
 	/** Sorted item IDs whose live occurrence count exceeds the planned count. */

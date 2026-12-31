@@ -150,11 +150,11 @@ public final class BankOrganizationPreviewBuilder
 			BlueprintItemOrders.Destination saved = options.itemOrders().destinations().get(itemId + "#0");
 			if (saved != null && (captured
 				|| plan != null && plan.destinationOf(saved.tag) == saved.tab)) choices.put(itemId, saved.tag);
-			Optional<GearStats> stats = gearStats.statsFor(bankItem.getItemId());
+			Optional<GearStats> stats = gearStats.statsFor(itemId);
 			if (stats.isPresent())
 			{
-				CatalogItem catalogItem = effectiveCatalogItem(catalog.describeOrUnknown(bankItem.getItemId()),
-					bankItem.getItemId(), gearStats);
+				CatalogItem catalogItem = effectiveCatalogItem(catalog.describeOrUnknown(itemId),
+					itemId, gearStats);
 				// Dedicated ammunition cannot prove ordinary bolt weapons redundant.
 				if (catalogItem.getCategory() != ItemCategory.GEAR
 					|| catalogItem.getTags().contains("restricted-ammo"))
@@ -172,14 +172,14 @@ public final class BankOrganizationPreviewBuilder
 
 		for (BankItemSnapshot bankItem : snapshot.getItems())
 		{
-			CatalogItem sourceItem = catalog.describeOrUnknown(bankItem.getItemId());
-			CatalogItem catalogItem = effectiveCatalogItem(sourceItem,
-				bankItem.getItemId(), gearStats);
+			int id = bankItem.getItemId();
+			CatalogItem sourceItem = catalog.describeOrUnknown(id);
+			CatalogItem catalogItem = effectiveCatalogItem(sourceItem, id, gearStats);
 			BankCategory category = PresetCategoryMapper.map(preset, catalogItem,
-				options.gatherFrequentlyUsed() && !IronmanQuickToolSelector.isTieredTool(bankItem.getItemId()));
+				options.gatherFrequentlyUsed() && !IronmanQuickToolSelector.isTieredTool(id));
 			String reason = "Preset item classification.";
 			if (preset.getType() == BankPresetType.IRONMAN
-				&& quickToolIds.contains(catalogItem.getItemId()))
+				&& quickToolIds.contains(id))
 			{
 				category = preset.getCategory("currency-utilities");
 				reason = "Preferred owned tool for quick access.";
@@ -187,23 +187,27 @@ public final class BankOrganizationPreviewBuilder
 			// By family, a part dose counts as its potion: it classifies with
 			// the full potions rather than as Herblore's to-decant pile, so
 			// each potion runs 4 to 1 in one place.
-			boolean partDoseAsPotion = (main || options.potionDoses() == PotionDoseOrder.BY_FAMILY)
-				&& normalizedSubcategory(catalogItem).matches("(?:potion-)?dose-[123]");
+			boolean partDose = normalizedSubcategory(catalogItem).matches("(?:potion-)?dose-[123]");
+			boolean partDoseAsPotion = partDose && options.potionDoses() == PotionDoseOrder.BY_FAMILY;
 			if (partDoseAsPotion)
 			{
 				category = preset.getCategory("potions-food");
 				reason = "Potion doses grouped as a family.";
+			}
+			else if (main && partDose)
+			{
+				category = preset.getCategory("herblore");
 			}
 			String alchExplanation = null;
 			if (options.alchPile())
 			{
 				if (options.alchMode() == AlchMode.FIXED)
 				{
-					if (IronmanAlchCandidateCatalog.containsFixed(bankItem.getItemId()))
+					if (IronmanAlchCandidateCatalog.containsFixed(id))
 						alchExplanation = "Fixed Alch list.";
 				}
-				else if (!needsScurriusMace(bankItem.getItemId(), snapshot)
-					&& (!bankItem.isPlaceholder() || IronmanAlchCandidateCatalog.contains(bankItem.getItemId()))
+				else if (!needsScurriusMace(id, snapshot)
+					&& (!bankItem.isPlaceholder() || IronmanAlchCandidateCatalog.contains(id))
 					&& sourceItem.getCategory() != ItemCategory.UNKNOWN
 					&& sourceItem.getCategory() != ItemCategory.UNCATEGORIZED)
 					alchExplanation = alchReason(preset, category, catalogItem, bankItem.getQuantity(),
@@ -219,7 +223,7 @@ public final class BankOrganizationPreviewBuilder
 				&& PresetItemSorter.isDropAmmunition(catalogItem.getCategory(),
 					normalizedSubcategory(catalogItem), catalogItem.getDisplayName());
 			BlueprintItemOrders.Destination saved = options.itemOrders().destinations()
-				.get(catalogItem.getItemId() + "#0");
+				.get(id + "#0");
 			// Old editor moves retain their original Combat tag until the
 			// existing per-item router applies the player's saved destination.
 			if (saved != null && saved.originalTag.equals(
@@ -231,7 +235,7 @@ public final class BankOrganizationPreviewBuilder
 				category = preset.getCategory(ALCH_CATEGORY_KEY);
 				reason = "Finished ammunition grouped in Loot.";
 			}
-			if (GearSetSemanticRuleSet.isCannonPart(catalogItem.getItemId()) && saved != null
+			if (GearSetSemanticRuleSet.isCannonPart(id) && saved != null
 				&& "gear".equals(saved.originalTag)
 				&& (saved.isCaptured() || plan != null && plan.destinationOf(saved.tag) == saved.tab))
 			{
@@ -242,24 +246,16 @@ public final class BankOrganizationPreviewBuilder
 			// automatic rule, including the quick-tool and alch overrides above.
 			// A correction names a tag, which settles the category too; one that
 			// still names a category is read the way it always was.
-			BankTag pinnedTag = overrideTag(overrides, catalogItem.getItemId());
+			BankTag pinnedTag = overrideTag(overrides, id);
 			if (pinnedTag != null && BankTags.isOptional(pinnedTag.getKey())
 				&& (plan == null || plan.destinationOf(pinnedTag.getKey()) < 0)) pinnedTag = BankTags.byKey("gear");
-			if (pinnedTag != null)
+			BankCategory correction = pinnedTag == null ? overriddenCategory(preset, overrides, id)
+				: preset.getCategory(pinnedTag.getCategoryKey());
+			if (correction != null)
 			{
-				category = preset.getCategory(pinnedTag.getCategoryKey());
-				reason = overrides.isPersonalChoice(catalogItem.getItemId()) ? "Your category choice." : "Preserved previous Alch decision.";
-			}
-			else
-			{
-				BankCategory overridden = overriddenCategory(preset, overrides,
-					catalogItem.getItemId());
-				if (overridden != null)
-				{
-					category = overridden;
-					alchCandidate = false;
-					reason = overrides.isPersonalChoice(catalogItem.getItemId()) ? "Your category choice." : "Preserved previous Alch decision.";
-				}
+				category = correction;
+				alchCandidate = false;
+				reason = overrides.isPersonalChoice(id) ? "Your category choice." : "Preserved previous Alch decision.";
 			}
 			MutableCategoryPreview preview;
 			BankTag routedTag = pinnedTag != null ? pinnedTag
@@ -268,7 +264,7 @@ public final class BankOrganizationPreviewBuilder
 			if (routedTag == null && combatStyles && "combat-gear".equals(category.getKey())
 				&& BankTags.tagFor(category.getKey(),catalogItem.getSubcategory()).getKey().equals("gear"))
 			{
-				String styleTag = voidKit && GearSetSemanticRuleSet.isVoid(catalogItem.getItemId()) ? "gear"
+				String styleTag = voidKit && GearSetSemanticRuleSet.isVoid(id) ? "gear"
 					: CombatStyleTags.forItem(new BankPreviewItem(catalogItem,bankItem.getQuantity(),bankItem.isPlaceholder()),gearStats);
 				if (plan.destinationOf(styleTag) >= 0 && BankTags.isOptional(styleTag))
 				{
@@ -291,7 +287,7 @@ public final class BankOrganizationPreviewBuilder
 				// category on one tab share a bucket, which is what keeps a
 				// bundle's layout intact while its parts stay together.
 				BankTag tag = routedTag != null ? routedTag
-					: main && (catalogItem.getItemId() == 9084 || PresetCategoryMapper.isMainDiaryReward(catalogItem))
+					: main && (id == 9084 || PresetCategoryMapper.isMainDiaryReward(catalogItem))
 						&& "currency-utilities".equals(category.getKey())
 						? BankTags.byKey("teleports")
 					: partDoseAsPotion && "potions-food".equals(category.getKey()) ? BankTags.byKey("potions")
@@ -320,7 +316,7 @@ public final class BankOrganizationPreviewBuilder
 				routedTag == null ? null : routedTag.getKey(), reason));
 			if (routedTag != null)
 			{
-				preview.routedTags.put(catalogItem.getItemId(), routedTag.getKey());
+				preview.routedTags.put(id, routedTag.getKey());
 			}
 		}
 
@@ -521,17 +517,14 @@ public final class BankOrganizationPreviewBuilder
 	{
 		if (GearSetSemanticRuleSet.isCannonPart(itemId) && item.getCategory() != ItemCategory.TOOL)
 			return new CatalogItem(itemId, item.getDisplayName(), ItemCategory.TOOL, "cannon-part", item.getTags(), null);
-		if (!GearSetSemanticRuleSet.weaponRole(itemId).isEmpty()
-			&& (item.getCategory() == ItemCategory.CLEANUP || item.getCategory() == ItemCategory.UNKNOWN
-				|| item.getCategory() == ItemCategory.UNCATEGORIZED))
+		ItemCategory category = item.getCategory();
+		boolean unclassified = category == ItemCategory.CLEANUP || category == ItemCategory.UNKNOWN
+			|| category == ItemCategory.UNCATEGORIZED;
+		if (unclassified && !GearSetSemanticRuleSet.weaponRole(itemId).isEmpty())
 			return new CatalogItem(itemId, item.getDisplayName(), ItemCategory.GEAR, "weapon", item.getTags(), null);
 		if (item.getCategory() == ItemCategory.CLEANUP && "quest-item".equals(item.getSubcategory())) return item;
 		Optional<GearStats> stats = gearStats.statsFor(itemId);
-		if (stats.isPresent() && (item.getCategory() == ItemCategory.GEAR
-			|| ((item.getCategory() == ItemCategory.CLEANUP
-				|| item.getCategory() == ItemCategory.UNKNOWN
-				|| item.getCategory() == ItemCategory.UNCATEGORIZED)
-				&& stats.get().score() > 0)))
+		if (stats.isPresent() && (category == ItemCategory.GEAR || unclassified && stats.get().score() > 0))
 		{
 			return new CatalogItem(item.getItemId(), item.getDisplayName(), ItemCategory.GEAR,
 				stats.get().getSlot().name().toLowerCase(java.util.Locale.ROOT), item.getTags(),
@@ -565,14 +558,15 @@ public final class BankOrganizationPreviewBuilder
 		GearStatsSource gearStats, ItemValueSource itemValues, Map<String, List<BankGear>> gearByKey,
 		Set<Integer> recorded, Set<Integer> realOwned, Map<Integer, String> choices, ItemCatalog catalog)
 	{
+		int itemId = catalogItem.getItemId();
 		if (PresetItemSorter.isDropAmmunition(catalogItem.getCategory(),
 			normalizedSubcategory(catalogItem), catalogItem.getDisplayName())) return null;
 		// Owner-reviewed policy: the ordinary Dragon halberd is always alch stock.
-		if (catalogItem.getItemId() == net.runelite.api.gameval.ItemID.DRAGON_HALBERD)
-			return itemValues.highAlchValue(catalogItem.getItemId()) > 0
+		if (itemId == net.runelite.api.gameval.ItemID.DRAGON_HALBERD)
+			return itemValues.highAlchValue(itemId) > 0
 				? "Flexible Alch: reviewed Dragon halberd rule." : null;
-		boolean reviewedAlchable = IronmanAlchCandidateCatalog.contains(catalogItem.getItemId());
-		if (!reviewedAlchable && !GearSetSemanticRuleSet.weaponRole(catalogItem.getItemId()).isEmpty()) return null;
+		boolean reviewedAlchable = IronmanAlchCandidateCatalog.contains(itemId);
+		if (!reviewedAlchable && !GearSetSemanticRuleSet.weaponRole(itemId).isEmpty()) return null;
 		if (catalogItem.getTags().stream().anyMatch(tag -> !reviewedAlchable || !"clue-required".equals(tag))
 			|| WikiItemLists.INSTANCE.isSpecialAttackWeapon(catalogItem.getDisplayName()))
 		{
@@ -580,12 +574,11 @@ public final class BankOrganizationPreviewBuilder
 			// split duplicate copies, so retain the complete stack for manual review.
 			return null;
 		}
-		int highAlchValue = itemValues.highAlchValue(catalogItem.getItemId());
+		int highAlchValue = itemValues.highAlchValue(itemId);
 		if (highAlchValue <= 0 || (quantity <= 1 && !reviewedAlchable))
 		{
 			return null;
 		}
-		int itemId = catalogItem.getItemId();
 		if (reviewedAlchable && IronmanQuickToolSelector.isTieredTool(itemId))
 			return replacementReason("higher-tier tool recorded", IronmanQuickToolSelector.ownedUpgradeId(itemId, recorded),
 				catalog, realOwned);
@@ -594,7 +587,7 @@ public final class BankOrganizationPreviewBuilder
 		if (IronmanAlchCandidateCatalog.isElementalStaff(itemId) || roleReplacement > 0)
 			return replacementReason("reviewed replacement recorded", roleReplacement, catalog, realOwned);
 		if (!"combat-gear".equals(category.getKey())) return null;
-		Optional<GearStats> stats = gearStats.statsFor(catalogItem.getItemId());
+		Optional<GearStats> stats = gearStats.statsFor(itemId);
 		if (!stats.isPresent())
 		{
 			return null;
@@ -607,7 +600,7 @@ public final class BankOrganizationPreviewBuilder
 		}
 		if (reviewedAlchable)
 		{
-			int tier = IronmanAlchCandidateCatalog.tierOf(catalogItem.getItemId());
+			int tier = IronmanAlchCandidateCatalog.tierOf(itemId);
 			boolean armour = stats.get().getSlot() != GearSlot.WEAPON && stats.get().getSlot() != GearSlot.AMMO;
 			for (BankGear candidate : gear)
 			{
@@ -917,7 +910,7 @@ public final class BankOrganizationPreviewBuilder
 		{
 			String subcategory = item.getSubcategory() == null ? ""
 				: item.getSubcategory().trim().toLowerCase(java.util.Locale.ROOT);
-			if ((main || options.potionDoses() == PotionDoseOrder.BY_FAMILY)
+			if (options.potionDoses() == PotionDoseOrder.BY_FAMILY
 				&& subcategory.startsWith("potion-dose-") && !subcategory.equals("potion-dose-4"))
 			{
 				return "potions";
@@ -969,11 +962,11 @@ public final class BankOrganizationPreviewBuilder
 					List<BankPreviewItem> supplies = semanticLayout(
 						orderBlocks(SupplyItemSorter.sort(items,
 							com.pkoka5.ironmanbankarchitect.catalog.ResourceItemSortMetadataCatalog.INSTANCE,
-							main ? PotionDoseOrder.BY_FAMILY : options.potionDoses())),
+							options.potionDoses())),
 						PotionDoseSemanticRuleSet.forEntries(entries),
 						sequential(BankCategorySortMode.SUPPLIES));
 					return !sequential(BankCategorySortMode.SUPPLIES)
-						&& (main || options.potionDoses() == PotionDoseOrder.BY_FAMILY)
+						&& options.potionDoses() == PotionDoseOrder.BY_FAMILY
 						? SupplyItemSorter.finishCompleteRows(supplies) : supplies;
 				case TOOLS:
 					return toolLayout(items);

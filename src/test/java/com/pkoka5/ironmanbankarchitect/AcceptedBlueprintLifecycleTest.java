@@ -310,7 +310,7 @@ public class AcceptedBlueprintLifecycleTest
 		String saved = fixture.model.acceptedBlueprint();
 		String context = fixture.context();
 		fixture.result.set(null);
-		fixture.model.saveItemOrder(0, Arrays.asList(1755, 2347, 995), fixture.effective,
+		fixture.model.saveItemOrder(0, Arrays.asList(1755, 2347, 995), false, fixture.effective,
 			fixture.model.editingContext(), fixture.result::set);
 		fixture.complete(true, false);
 		fixture.assertPaused(saved, context);

@@ -68,10 +68,6 @@ final class TeleportItemSorter
 			if (subcategory.contains("utility")) return 23;
 			return 0;
 		}
-		if (subcategory.contains("transport-access"))
-		{
-			return 90;
-		}
 		if (subcategory.contains("teleport-charge") || name.contains("crystal teleport seed"))
 		{
 			return 80;

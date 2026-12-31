@@ -15,9 +15,9 @@ import javax.swing.*;
 /** Bundled release notes, acknowledged locally only when the player dismisses them. */
 final class ReleaseNoticePanel extends JPanel
 {
-	// Update both this ID and the notes when preparing a player-facing release.
-	static final String RELEASE_ID = "1.0.0";
 	private static final Properties NOTES = loadNotes();
+	private static final String[] VERSIONS = NOTES.getProperty("versions").split(",");
+	static final String RELEASE_ID = VERSIONS[0];
 	private final CardLayout cards = new CardLayout();
 	private final Supplier<String> lastSeen;
 	private final Consumer<String> acknowledge;
@@ -49,7 +49,7 @@ final class ReleaseNoticePanel extends JPanel
 		add(notice, "notice");
 		JPanel history = new JPanel(new BorderLayout(0, 8));
 		history.setOpaque(false);
-		JComboBox<String> versions = new JComboBox<>(NOTES.getProperty("versions").split(","));
+		JComboBox<String> versions = new JComboBox<>(VERSIONS);
 		versions.getAccessibleContext().setAccessibleName("Release version");
 		versions.setToolTipText("Choose a Bank Architect update");
 		JLabel details = notes(NOTES.getProperty(versions.getItemAt(0)));

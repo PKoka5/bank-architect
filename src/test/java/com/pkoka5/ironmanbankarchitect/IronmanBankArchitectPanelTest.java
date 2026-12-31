@@ -1,6 +1,7 @@
 package com.pkoka5.ironmanbankarchitect;
 
 import com.pkoka5.ironmanbankarchitect.organize.PreviewFixtureBuilder;
+import com.pkoka5.ironmanbankarchitect.organize.BlueprintItemOrders;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertEquals;
@@ -1312,7 +1313,7 @@ public class IronmanBankArchitectPanelTest
 		}
 
 		@Override
-		public void saveProfile(String name, BankLayoutPlan plan)
+		public void saveProfile(String name, BankLayoutPlan plan, BlueprintItemOrders orders)
 		{
 			profiles = profiles.withProfile(name, plan.serialize());
 			working = plan;
