@@ -20,6 +20,47 @@ public class BankBlueprintCaptureTest
 {
 	private static final BankLayoutPlan PLAN = BankLayoutPlan.defaultFor(BankPresets.IRONMAN);
 
+	@Test public void swappedToolsKeepTheirSlotAndDestinationInEitherDirection()
+	{
+		for (int[] pair : new int[][]{{25644, 29775}, {20720, 29777}, {24880, 29774}})
+			for (int old : pair)
+			{
+				int current = old == pair[0] ? pair[1] : pair[0];
+				BankOrganizationPreview before = automatic(item(995, "currency"), item(old, "tools"));
+				BankOrganizationPreview live = automatic(item(995, "currency"), item(current, "tools"));
+				Map<Integer, List<Integer>> original = physical(new int[]{old, 995});
+				BlueprintItemOrders orders = BlueprintItemOrders.capture(original, before, BlueprintItemOrders.EMPTY);
+				BankOrganizationPreview saved = orders.apply(before, PLAN);
+				String kept = AcceptedBlueprint.capture(saved, "personal");
+				Map<Integer, List<Integer>> expected = physical(new int[]{current, 995});
+				assertPhysicalBank(expected, AcceptedBlueprint.apply(kept, "personal", live, PLAN));
+				assertPhysicalBank(original, AcceptedBlueprint.apply(kept, "personal", before, PLAN));
+				assertPhysicalBank(expected, BlueprintItemOrders.parse(orders.serialize()).apply(live, PLAN));
+			}
+	}
+
+	@Test public void editingAfterASwapReplacesTheOldSlotAndSurvivesSwitchingBack()
+	{
+		int tab = PLAN.destinationOf("tools");
+		BlueprintItemOrders order = BlueprintItemOrders.EMPTY.withTab(tab, Arrays.asList(24880, 2347));
+		BankOrganizationPreview live = automatic(item(2347, "tools"), item(29774, "tools"));
+		assertEquals(Arrays.asList(29774, 2347), ids(order.apply(live, PLAN).getPlannedItems()));
+		BlueprintItemOrders edited = order.forToolsIn(live).withTab(tab, Arrays.asList(2347, 29774));
+		assertEquals(BlueprintItemOrders.EMPTY.withTab(tab, Arrays.asList(2347, 29774)).serialize(), edited.serialize());
+		BankOrganizationPreview back = automatic(item(24880, "tools"), item(2347, "tools"));
+		assertEquals(Arrays.asList(2347, 24880), ids(BlueprintItemOrders.parse(edited.serialize()).apply(back, PLAN).getPlannedItems()));
+	}
+
+	@Test public void exactToolMatchesWinEvenAcrossTabs()
+	{
+		BankOrganizationPreview both = automatic(item(29775, "tools"), item(25644, "tools"), item(995, "currency"));
+		Map<Integer, List<Integer>> original = physical(new int[]{25644, 995}, new int[]{29775});
+		BlueprintItemOrders orders = BlueprintItemOrders.capture(original, both, BlueprintItemOrders.EMPTY);
+		assertPhysicalBank(original, orders.apply(both, PLAN));
+		assertPhysicalBank(physical(new int[]{995}, new int[]{29775}),
+			orders.apply(automatic(item(29775, "tools"), item(995, "currency")), PLAN));
+	}
+
 	@Test public void mixedTagsAndAllNineTabsReloadAsTheExactPhysicalBank()
 	{
 		BankOrganizationPreview automatic = automatic(item(101, "gear"), item(102, "currency"),

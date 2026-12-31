@@ -128,6 +128,7 @@ public final class BlueprintItemOrders
 	public static BlueprintItemOrders capture(Map<Integer, List<Integer>> physicalTabs,
 		BankOrganizationPreview preview, BlueprintItemOrders previous)
 	{
+		previous = previous.forToolsIn(preview);
 		Map<Integer, Deque<BankPreviewItem>> available = new LinkedHashMap<>();
 		Map<Integer, Integer> occurrences = new LinkedHashMap<>();
 		preview.getCategories().forEach(category -> category.getItems().forEach(item -> {
@@ -293,6 +294,48 @@ public final class BlueprintItemOrders
 		}
 	}
 
+	private static final int[][] HANDS = {
+		{ItemID.IMCANDO_HAMMER, ItemID.IMCANDO_HAMMER_OFFHAND},
+		{ItemID.WINT_TORCH, ItemID.WINT_TORCH_OFFHAND},
+		{ItemID.WEARABLE_SAW, ItemID.WEARABLE_SAW_OFFHAND}
+	};
+
+	/** Resolve only unambiguous hand changes. Keep exact matches and the original snapshot intact. */
+	public BlueprintItemOrders forToolsIn(BankOrganizationPreview preview)
+	{
+		if (orders.isEmpty() && destinations.isEmpty()) return this;
+		Set<Integer> live = new HashSet<>();
+		for (BankPreviewItem item : preview.getPlannedItems()) live.add(item.getItemId());
+		Map<Integer, Integer> swaps = new HashMap<>();
+		for (int[] pair : HANDS)
+		{
+			if (live.contains(pair[0]) == live.contains(pair[1])) continue;
+			int old = live.contains(pair[0]) ? pair[1] : pair[0];
+			int current = old == pair[0] ? pair[1] : pair[0];
+			if (hasSavedTool(old) && !hasSavedTool(current)) swaps.put(old, current);
+		}
+		if (swaps.isEmpty()) return this;
+		Map<Integer, List<Integer>> tabs = new LinkedHashMap<>();
+		orders.forEach((tab, ids) -> {
+			List<Integer> updated = new ArrayList<>(ids);
+			updated.replaceAll(id -> swaps.getOrDefault(id, id));
+			tabs.put(tab, updated);
+		});
+		Map<String, Destination> routes = new LinkedHashMap<>();
+		destinations.forEach((key, target) -> {
+			int split = key.indexOf('#');
+			int id = Integer.parseInt(key.substring(0, split));
+			routes.put(swaps.getOrDefault(id, id) + key.substring(split), target);
+		});
+		return new BlueprintItemOrders(tabs, null, routes);
+	}
+
+	private boolean hasSavedTool(int id)
+	{
+		return orders.values().stream().anyMatch(ids -> ids.contains(id))
+			|| destinations.keySet().stream().anyMatch(key -> key.startsWith(id + "#"));
+	}
+
 	public BankOrganizationPreview apply(BankOrganizationPreview preview)
 	{
 		return apply(preview, BankLayoutPlan.defaultFor(preview.getPreset()));
@@ -304,6 +347,12 @@ public final class BlueprintItemOrders
 	}
 
 	BankOrganizationPreview apply(BankOrganizationPreview preview, BankLayoutPlan plan,
+		java.util.function.BiPredicate<Integer, Destination> retainSavedDestination)
+	{
+		return forToolsIn(preview).applyMatched(preview, plan, retainSavedDestination);
+	}
+
+	private BankOrganizationPreview applyMatched(BankOrganizationPreview preview, BankLayoutPlan plan,
 		java.util.function.BiPredicate<Integer, Destination> retainSavedDestination)
 	{
 		if (orders.isEmpty() && destinations.isEmpty()) return preview;

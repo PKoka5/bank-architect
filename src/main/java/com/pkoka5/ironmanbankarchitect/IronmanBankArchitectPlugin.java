@@ -721,7 +721,7 @@ public final class IronmanBankArchitectPlugin extends Plugin
 						(reset ? ids : requested.getOrDefault(tab, ids)).forEach(id -> after.merge(id, 1, Integer::sum));
 					}
 					if (!before.equals(after)) return false;
-					BlueprintItemOrders orders = activeOptions().itemOrders().withDestinations(routes);
+					BlueprintItemOrders orders = activeOptions().itemOrders().forToolsIn(expected).withDestinations(routes);
 					for (Map.Entry<Integer, List<Integer>> entry : requested.entrySet())
 						orders = reset ? orders.resetTab(entry.getKey()) : orders.withTab(entry.getKey(), entry.getValue());
 					return storeItemOrders(activeProfileName(), orders);
