@@ -192,6 +192,50 @@ public class BankBlueprintCaptureTest
 		assertEquals(Arrays.asList(995, 4151), ids(BankTabPlan.fromPreview(target).getFlattenedItems()));
 	}
 
+	@Test public void missingItemReturnsToMovedTabAfterAnotherTabIsResetAndProfileReloads()
+	{
+		BankOrganizationPreview full = automatic(item(995, "currency"), item(4151, "gear"), item(2347, "tools"));
+		Map<Integer, List<Integer>> bank = physical(new int[]{4151});
+		bank.put(8, Arrays.asList(2347, 995));
+		BlueprintItemOrders captured = BlueprintItemOrders.capture(bank, full, BlueprintItemOrders.EMPTY);
+		BlueprintOrderProfiles profiles = BlueprintOrderProfiles.parse("");
+		profiles.put("Backup", captured);
+		profiles.put("Active", captured.withDestinationMoved(8, 9));
+		BankLayoutPlan moved = PLAN.withDestinationMoved(8, 9, BankPresets.IRONMAN);
+		BankOrganizationPreview partial = automatic(item(995, "currency"), item(4151, "gear"));
+		BankOrganizationPreview visible = profiles.forProfile("Active").apply(partial, moved);
+		assertEquals(Collections.singletonList(995), ids(visible.getCategories().get(9).getItems()));
+
+		profiles.put("Active", profiles.forProfile("Active").withTab(9, Collections.singletonList(995)).resetTab(0));
+		BlueprintOrderProfiles loaded = BlueprintOrderProfiles.parse(profiles.serialize());
+		Map<Integer, List<Integer>> expected = physical(new int[]{}, new int[]{4151});
+		expected.put(9, Arrays.asList(2347, 995));
+		assertPhysicalBank(expected, loaded.forProfile("Active").apply(full, moved));
+		assertPhysicalBank(bank, loaded.forProfile("Backup").apply(full, PLAN));
+	}
+
+	@Test public void resettingMovedTabReleasesOnlyItsCopyThenLastResetRestoresAutomaticOrder()
+	{
+		CatalogItem whip = new CatalogItem(4151, "Abyssal whip", ItemCategory.UNKNOWN,
+			"weapon", Collections.singleton("melee"), null);
+		BankOrganizationPreview automatic = automatic(new BankPreviewItem(whip, 7).withLayoutTag("gear"),
+			new BankPreviewItem(whip, 0, true).withLayoutTag("gear"), item(995, "currency"));
+		Map<Integer, List<Integer>> bank = physical(new int[]{4151, 995});
+		bank.put(8, Collections.singletonList(4151));
+		BlueprintItemOrders captured = BlueprintItemOrders.capture(bank, automatic, BlueprintItemOrders.EMPTY);
+		BankLayoutPlan moved = PLAN.withDestinationMoved(8, 9, BankPresets.IRONMAN);
+		BlueprintItemOrders reset = BlueprintItemOrders.parse(captured.withDestinationMoved(8, 9).resetTab(9).serialize());
+		BankOrganizationPreview target = reset.apply(automatic, moved);
+		assertPhysicalBank(physical(new int[]{4151, 995}, new int[]{4151}), target);
+		assertTrue(target.getCategories().get(0).getItems().get(0).isPlaceholder());
+		assertEquals(7, target.getCategories().get(1).getItems().get(0).getQuantity());
+		assertEquals(Integer.valueOf(1), target.getTagCounts().get("gear"));
+
+		BlueprintItemOrders cleared = BlueprintItemOrders.parse(reset.resetTab(0).serialize());
+		assertFalse(cleared.isCaptured());
+		assertSame(automatic, cleared.apply(automatic, moved));
+	}
+
 	@Test public void capturedProfilesReloadIndependently()
 	{
 		BankOrganizationPreview automatic = automatic(item(995, "currency"), item(4151, "gear"), item(2347, "tools"));
