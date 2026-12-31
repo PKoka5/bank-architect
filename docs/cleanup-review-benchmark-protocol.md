@@ -23,6 +23,27 @@ Version 3 adds five Imbued ancient cape and max cape states. Seeds, scale and sc
 are unchanged. The version 2 registry's LF fingerprint was
 `2f577111a105866c26b03b142895ac719ee89a455d060535252580b0b329f028`.
 
+### Verification for issue #54
+
+Replaying the cape changes at `6c34381` with the registry and benchmark protocol
+from `adb973f` reproduced all four version 2 report fingerprints. The simulator
+shuffles the entire registry before sampling. Adding five IDs changes which
+items each seed selects, so the move totals below describe different banks.
+
+| Measure | Version 2 | Version 3 |
+|---|---:|---:|
+| Registry IDs | 32,609 | 32,614 |
+| Completed standard scenarios | 150 | 150 |
+| Standard moves | 12,385 | 12,186 |
+| Standard swaps | 5,446 | 5,436 |
+| Standard Cleanup IDs / occurrences | 1,182 / 3,681 | 1,254 / 3,924 |
+| Completed aggregate scenarios | 1,800 | 1,800 |
+| Aggregate Cleanup IDs / occurrences | 9,256 / 46,770 | 9,263 / 46,881 |
+
+None of the five new IDs appeared in either Cleanup report.
+
+### Earlier registry changes
+
 Version 2 adds 24 reviewed Fractured Archive reward states to the registry on
 23 October 2026. Seeds, scale, scenarios and occurrence semantics are unchanged.
 The old registry's LF fingerprint was
