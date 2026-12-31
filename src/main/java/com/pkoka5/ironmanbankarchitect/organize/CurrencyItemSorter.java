@@ -1,10 +1,8 @@
 package com.pkoka5.ironmanbankarchitect.organize;
 
 import static com.pkoka5.ironmanbankarchitect.util.NameMatching.containsAny;
-import static com.pkoka5.ironmanbankarchitect.util.NameMatching.normalized;
 import com.pkoka5.ironmanbankarchitect.organize.layout.AchievementDiarySemanticRuleSet;
 import java.util.*;
-import java.util.List;
 
 final class CurrencyItemSorter
 {
@@ -14,13 +12,10 @@ final class CurrencyItemSorter
 
 	static List<BankPreviewItem> sort(List<BankPreviewItem> items)
 	{
-		List<BankPreviewItem> sorted = new ArrayList<>(items);
-		sorted.sort(Comparator
+		return PresetItemSorter.sortedCopy(items, Comparator
 			.comparingInt(CurrencyItemSorter::roleRank)
 			.thenComparingInt(CurrencyItemSorter::currencyRank)
-			.thenComparing(item -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId));
-		return sorted;
+			.thenComparing(PresetItemSorter.BY_NAME));
 	}
 
 	private static int roleRank(BankPreviewItem item)
@@ -39,13 +34,13 @@ final class CurrencyItemSorter
 		}
 		if (IronmanMainTabPolicy.isActiveClue(item))
 		{
-			return 30 + clueTier(item);
+			return 30 + PresetItemSorter.clueTier(item, 6);
 		}
 		if (AchievementDiarySemanticRuleSet.isDiaryReward(item))
 		{
 			return 60;
 		}
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		if (containsAny(name, "mark of grace", "hallowed mark"))
 		{
 			return 40;
@@ -57,20 +52,9 @@ final class CurrencyItemSorter
 		return containsAny(name, "hilt") ? 70 : 50;
 	}
 
-	private static int clueTier(BankPreviewItem item)
-	{
-		String name = normalized(item.getDisplayName());
-		String[] tiers = {"beginner", "easy", "medium", "hard", "elite", "master"};
-		for (int index = 0; index < tiers.length; index++)
-		{
-			if (name.contains("(" + tiers[index] + ")")) return index;
-		}
-		return tiers.length;
-	}
-
 	private static int currencyRank(BankPreviewItem item)
 	{
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		String[] order = {"coins", "golden nugget", "numulite", "stardust", "tokkul",
 			"trading sticks", "mark of grace", "hallowed mark", "coupon", "token", "ticket"};
 		for (int i = 0; i < order.length; i++)

@@ -1,5 +1,6 @@
 package com.pkoka5.ironmanbankarchitect.organize;
 
+import static com.pkoka5.ironmanbankarchitect.util.NameMatching.normalized;
 import static com.pkoka5.ironmanbankarchitect.util.TextValidation.requireText;
 
 import com.pkoka5.ironmanbankarchitect.catalog.*;
@@ -23,6 +24,9 @@ public final class BankPreviewItem
 	private final String layoutTagKey;
 	private final int blueprintOccurrence;
 	private final String placementReason;
+
+	String normalizedName() { return normalized(displayName); }
+	String normalizedSubcategory() { return normalized(subcategory); }
 
 	public BankPreviewItem(int itemId, String displayName, int quantity)
 	{

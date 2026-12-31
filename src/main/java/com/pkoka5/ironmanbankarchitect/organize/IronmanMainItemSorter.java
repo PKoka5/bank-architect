@@ -4,7 +4,6 @@ import static com.pkoka5.ironmanbankarchitect.organize.TeleportItemSorter.telepo
 import com.pkoka5.ironmanbankarchitect.catalog.*;
 import com.pkoka5.ironmanbankarchitect.organize.layout.AchievementDiarySemanticRuleSet;
 import java.util.*;
-import java.util.List;
 
 
 
@@ -28,9 +27,7 @@ final class IronmanMainItemSorter
 	static List<BankPreviewItem> sort(List<BankPreviewItem> items, RuneOrder runeOrder,
 		TeleportOrder teleportOrder)
 	{
-		List<BankPreviewItem> sorted = new ArrayList<>(items);
-		sorted.sort((left, right) -> compareMainItems(left, right, runeOrder, teleportOrder));
-		return sorted;
+		return PresetItemSorter.sortedCopy(items, (left, right) -> compareMainItems(left, right, runeOrder, teleportOrder));
 	}
 
 	private static int compareMainItems(BankPreviewItem left, BankPreviewItem right,
@@ -66,7 +63,7 @@ final class IronmanMainItemSorter
 		if (byFamily != 0) return byFamily;
 		int byCharge = -Integer.compare(charge(left), charge(right));
 		if (byCharge != 0) return byCharge;
-		int byName = normalized(left.getDisplayName()).compareTo(normalized(right.getDisplayName()));
+		int byName = left.normalizedName().compareTo(right.normalizedName());
 		return byName != 0 ? byName : Integer.compare(left.getItemId(), right.getItemId());
 	}
 
@@ -88,13 +85,13 @@ final class IronmanMainItemSorter
 			// rings of wealth), so those stay separate runs instead of merging.
 			return "\uFFFF" + baseName(item) + "\u0000" + metadata.get().getFamilyKey();
 		}
-		return normalized(item.getDisplayName());
+		return item.normalizedName();
 	}
 
 	/** The display name without its charge suffix: "Amulet of glory(6)" -> "amulet of glory". */
 	private static String baseName(BankPreviewItem item)
 	{
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		int open = name.lastIndexOf('(');
 		return open > 0 && name.endsWith(")") ? name.substring(0, open).trim() : name;
 	}
@@ -116,7 +113,7 @@ final class IronmanMainItemSorter
 		{
 			return 0;
 		}
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		String[] order = ClassificationNames.group(81);
 		for (int index = 0; index < order.length; index++)
 		{
@@ -139,7 +136,7 @@ final class IronmanMainItemSorter
 		{
 			return 90;
 		}
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		String[] order = ClassificationNames.group(86);
 		for (int index = 0; index < order.length; index++)
 		{
@@ -173,14 +170,9 @@ final class IronmanMainItemSorter
 		if (item.getItemCategory() == ItemCategory.RUNE) return 30;
 		if (item.getItemCategory() == ItemCategory.TELEPORT) return 40;
 		if (AchievementDiarySemanticRuleSet.isDiaryReward(item)) return 60;
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		if (name.contains("mark of grace") || name.contains("hallowed mark")) return 70;
 		if (item.getItemCategory() == ItemCategory.CURRENCY) return 100;
 		return 50;
-	}
-
-	private static String normalized(String value)
-	{
-		return value == null ? "" : value.toLowerCase(Locale.ENGLISH);
 	}
 }

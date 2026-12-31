@@ -1,9 +1,7 @@
 package com.pkoka5.ironmanbankarchitect.organize;
 
-import static com.pkoka5.ironmanbankarchitect.util.NameMatching.normalized;
 import com.pkoka5.ironmanbankarchitect.catalog.*;
 import java.util.*;
-import java.util.List;
 
 
 /**
@@ -47,18 +45,9 @@ final class HerbloreItemSorter
 
 	static List<BankPreviewItem> layoutMain(List<BankPreviewItem> items)
 	{
-		List<BankPreviewItem> sorted = new ArrayList<>(items);
-		sorted.sort(Comparator.comparingInt(HerbloreItemSorter::mainStage)
-			.thenComparingInt(item -> {
-				String family = ResourceItemSortMetadataCatalog.INSTANCE.findById(item.getItemId())
-					.map(ItemSortMetadata::getFamilyKey).orElse("");
-				for (int index = 0; index < CHAINS.length; index++)
-					if (family.equals(CHAINS[index].familyKey)) return index;
-				return CHAINS.length;
-			})
-			.thenComparing(item -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId));
-		return sorted;
+		return PresetItemSorter.sortedCopy(items, Comparator.comparingInt(HerbloreItemSorter::mainStage)
+			.thenComparingInt(item -> chainRank(item, false))
+			.thenComparing(PresetItemSorter.BY_NAME));
 	}
 
 	private static int mainStage(BankPreviewItem item)
@@ -97,12 +86,11 @@ final class HerbloreItemSorter
 
 		herblore.sort(Comparator
 			.comparingInt(HerbloreItemSorter::runRank)
-			.thenComparingInt(HerbloreItemSorter::chainRank)
-			.thenComparing(item -> potionFamily(normalized(item.getDisplayName())))
+			.thenComparingInt(item -> chainRank(item, true))
+			.thenComparing(item -> potionFamily(item.normalizedName()))
 			.thenComparing(Comparator.comparingInt(
-				(BankPreviewItem item) -> doseOf(normalized(item.getDisplayName()))).reversed())
-			.thenComparing(item -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId));
+				(BankPreviewItem item) -> doseOf(item.normalizedName())).reversed())
+			.thenComparing(PresetItemSorter.BY_NAME));
 
 		List<BankPreviewItem> laidOut = new ArrayList<>(herblore);
 		laidOut.addAll(FarmingItemSorter.layout(farming, laidOut.size() % GRID_COLUMNS));
@@ -138,13 +126,14 @@ final class HerbloreItemSorter
 		return index < 0 ? RUN_ORDER.size() : index;
 	}
 
-	private static int chainRank(BankPreviewItem item)
+	private static int chainRank(BankPreviewItem item, boolean matchNames)
 	{
 		String family = ResourceItemSortMetadataCatalog.INSTANCE.findById(item.getItemId())
 			.map(ItemSortMetadata::getFamilyKey).orElse("");
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		for (int index = 0; index < CHAINS.length; index++)
-			if (family.equals(CHAINS[index].familyKey) || herbCell(CHAINS[index].herb, name) >= 0) return index;
+			if (family.equals(CHAINS[index].familyKey)
+				|| matchNames && herbCell(CHAINS[index].herb, name) >= 0) return index;
 		return CHAINS.length;
 	}
 
@@ -191,9 +180,10 @@ final class HerbloreItemSorter
 		BankPreviewItem[] cells = new BankPreviewItem[GRID_COLUMNS];
 		for (BankPreviewItem item : unused)
 		{
-			String name = normalized(item.getDisplayName());
-			int herbCell = metadataHerbCell(chain, item);
-			if (herbCell < 0)
+			String name = item.normalizedName();
+			Optional<ItemSortMetadata> metadata = ResourceItemSortMetadataCatalog.INSTANCE.findById(item.getItemId());
+			int herbCell = variant(metadata, ItemSortMetadata.VariantKind.WORKFLOW_STAGE, chain.familyKey);
+			if (herbCell < 0 || herbCell > 3)
 			{
 				herbCell = herbCell(chain.herb, name);
 			}
@@ -203,7 +193,7 @@ final class HerbloreItemSorter
 				continue;
 			}
 
-			int dose = metadataPotionDose(chain, item);
+			int dose = variant(metadata, ItemSortMetadata.VariantKind.DOSE, chain.potionFamilyKey);
 			if (dose < 0 && potionFamily(name).equals(chain.product))
 			{
 				dose = doseOf(name);
@@ -219,23 +209,10 @@ final class HerbloreItemSorter
 		return new RecipeRow(cells);
 	}
 
-	private static int metadataPotionDose(Chain chain, BankPreviewItem item)
+	private static int variant(Optional<ItemSortMetadata> metadata, ItemSortMetadata.VariantKind kind, String family)
 	{
-		return ResourceItemSortMetadataCatalog.INSTANCE.findById(item.getItemId())
-			.filter(metadata -> metadata.getVariantKind() == ItemSortMetadata.VariantKind.DOSE)
-			.filter(metadata -> chain.potionFamilyKey.equals(metadata.getFamilyKey()))
-			.map(ItemSortMetadata::getVariantValue)
-			.orElse(-1);
-	}
-
-	private static int metadataHerbCell(Chain chain, BankPreviewItem item)
-	{
-		return ResourceItemSortMetadataCatalog.INSTANCE.findById(item.getItemId())
-			.filter(metadata -> metadata.getVariantKind() == ItemSortMetadata.VariantKind.WORKFLOW_STAGE)
-			.filter(metadata -> chain.familyKey.equals(metadata.getFamilyKey()))
-			.map(ItemSortMetadata::getVariantValue)
-			.filter(stage -> stage >= 0 && stage <= 3)
-			.orElse(-1);
+		return metadata.filter(value -> value.getVariantKind() == kind && family.equals(value.getFamilyKey()))
+			.map(ItemSortMetadata::getVariantValue).orElse(-1);
 	}
 
 	private static int herbCell(String herb, String name)

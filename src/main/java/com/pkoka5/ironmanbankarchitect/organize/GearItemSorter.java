@@ -5,7 +5,6 @@ import static com.pkoka5.ironmanbankarchitect.util.NameMatching.normalized;
 import com.pkoka5.ironmanbankarchitect.catalog.*;
 import com.pkoka5.ironmanbankarchitect.organize.layout.GearSetSemanticRuleSet;
 import java.util.*;
-import java.util.List;
 
 
 
@@ -137,8 +136,7 @@ final class GearItemSorter
 			.thenComparingInt(item -> -gearScore(item) - gearStats.statsFor(item.getItemId()).map(stats -> stats.score(desired)).orElse(0))
 			.thenComparing(item -> -ownedFamilySizes.getOrDefault(item.getItemId(), 0))
 			.thenComparingInt(item -> desired == GearStyle.MELEE ? item.getItemId() : 0)
-			.thenComparing(item -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId);
+			.thenComparing(PresetItemSorter.BY_NAME);
 		int primarySlot = Integer.parseInt(entry.getKey().substring(2));
 		PrimaryGearSelector.sort(desired,primarySlot == 9 || primarySlot == 10 ? 8 : primarySlot,
 			entry.getValue(),gearStats,byPreference);
@@ -303,14 +301,13 @@ final class GearItemSorter
 			.thenComparingInt(item -> slotRankOf(item, gearStats) == 11 ? ammoFamilyRank(item) : 0)
 			.thenComparingInt(item -> slotRankOf(item, gearStats) == 11 ? ammoTierRank(item) : 0)
 			.thenComparing((BankPreviewItem item) -> -score(item, gearStats))
-			.thenComparing(item -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId));
+			.thenComparing(PresetItemSorter.BY_NAME));
 		return remaining;
 	}
 
 	static int rank(BankPreviewItem item)
 	{
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		int slot = slotRank(name);
 		return slot == 11 ? 1300 : slot * 100 + styleRank(name);
 	}
@@ -323,7 +320,7 @@ final class GearItemSorter
 
 	static int ammoFamilyRank(BankPreviewItem item)
 	{
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		if (containsAny(name, "arrow", "brutal")) return 0;
 		if (containsAny(name, "bolt", "bolt rack")) return 10;
 		if (name.contains("dart")) return 20;
@@ -335,7 +332,7 @@ final class GearItemSorter
 
 	static int ammoTierRank(BankPreviewItem item)
 	{
-		String name = normalized(item.getDisplayName()).replace("runite", "rune");
+		String name = item.normalizedName().replace("runite", "rune");
 		String[] tiers = ClassificationNames.group(71);
 		for (int i = 0; i < tiers.length; i++)
 		{
@@ -353,7 +350,7 @@ final class GearItemSorter
 			return slotOf(item.getDisplayName(), stats.get());
 		}
 
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		int slot = CATALOG_SLOTS.indexOf(item.getSubcategory());
 		if (slot < 0) return slotRank(name);
 		if (slot == 8)
@@ -376,7 +373,7 @@ final class GearItemSorter
 		{
 			return styleOf(item.getDisplayName(), stats.get()).ordinal();
 		}
-		return styleRank(normalized(item.getDisplayName()));
+		return styleRank(item.normalizedName());
 	}
 
 	/** Casting role wins over a staff's melee attack bonuses; other gear keeps stat-based style. */
@@ -428,7 +425,7 @@ final class GearItemSorter
 			return tier.getAsInt() * GEAR_TIER_SCORE_STEP;
 		}
 
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		int score = 0;
 		for (int stage = 1; stage <= 5; stage++)
 			if (containsAny(name, ClassificationNames.group(75 + stage))) score = stage * GEAR_TIER_SCORE_STEP;

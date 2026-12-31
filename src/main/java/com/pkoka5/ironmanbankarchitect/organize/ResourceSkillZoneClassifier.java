@@ -1,10 +1,9 @@
 package com.pkoka5.ironmanbankarchitect.organize;
 
-import static com.pkoka5.ironmanbankarchitect.util.NameMatching.containsAny;
-import static com.pkoka5.ironmanbankarchitect.util.NameMatching.containsWord;
-import static com.pkoka5.ironmanbankarchitect.util.NameMatching.normalized;
+import static com.pkoka5.ironmanbankarchitect.organize.ResourceItemSorter.*;
+import static com.pkoka5.ironmanbankarchitect.organize.ResourceSkillZone.*;
+import static com.pkoka5.ironmanbankarchitect.util.NameMatching.*;
 import com.pkoka5.ironmanbankarchitect.catalog.*;
-import java.util.Optional;
 
 /**
  * Assigns every bank item exactly one primary {@link ResourceSkillZone}.
@@ -25,84 +24,33 @@ final class ResourceSkillZoneClassifier
 
 	static ResourceSkillZone classify(BankPreviewItem item)
 	{
-		if (item.getItemId() == 32083 || item.getItemId() == 32085)
-		{
-			return ResourceSkillZone.WOODCUTTING;
-		}
-		if (item.getItemId() == 7936 || item.getItemId() == 24704)
-		{
-			return ResourceSkillZone.OTHER_RESOURCE;
-		}
-		Optional<ItemSortMetadata> metadata =
-			ResourceItemSortMetadataCatalog.INSTANCE.findById(item.getItemId());
-		if (metadata.isPresent())
-		{
-			String familyKey = metadata.get().getFamilyKey();
-			if (familyKey.startsWith("metal."))
-			{
-				return ResourceSkillZone.MINING_SMITHING;
-			}
-			if (familyKey.startsWith("wood."))
-			{
-				return ResourceSkillZone.WOODCUTTING;
-			}
-			if (familyKey.startsWith("gem."))
-			{
-				return ResourceSkillZone.CRAFTING;
-			}
-			if (familyKey.startsWith("fletching."))
-			{
-				return ResourceSkillZone.FLETCHING;
-			}
-		}
+		if (isSawmillCoupon(item)) return WOODCUTTING;
+		if (item.getItemId() == 7936 || item.getItemId() == 24704) return OTHER_RESOURCE;
+		String family = ResourceItemSortMetadataCatalog.INSTANCE.findById(item.getItemId())
+			.map(ItemSortMetadata::getFamilyKey).orElse("");
+		if (family.startsWith("metal.")) return MINING_SMITHING;
+		if (family.startsWith("wood.")) return WOODCUTTING;
+		if (family.startsWith("gem.")) return CRAFTING;
+		if (family.startsWith("fletching.")) return FLETCHING;
 
-		String name = normalized(item.getDisplayName());
-		String subcategory = normalized(item.getSubcategory());
-
-		if (ResourceItemSorter.isMiningResource(name))
-		{
-			return ResourceSkillZone.MINING_SMITHING;
-		}
-		if (ResourceItemSorter.isFishingResource(name))
-		{
-			return ResourceSkillZone.FISHING_COOKING;
-		}
-		if (ResourceItemSorter.isHunterResource(name, subcategory))
-		{
-			return ResourceSkillZone.HUNTER;
-		}
-		if (ResourceItemSorter.isSailingResource(name))
-		{
-			return ResourceSkillZone.SAILING;
-		}
-		if (subcategory.contains("ammo-component") || isExactFletchingString(name))
-		{
-			return ResourceSkillZone.FLETCHING;
-		}
-		if (subcategory.contains("construction") || ResourceItemSorter.isConstructionMaterial(name))
-		{
-			return ResourceSkillZone.CONSTRUCTION;
-		}
-		if (subcategory.contains("gem") || subcategory.contains("jewellery")
-			|| subcategory.contains("glass-material") || subcategory.contains("crafting-material")
-			|| subcategory.contains("textile"))
-		{
-			return ResourceSkillZone.CRAFTING;
-		}
-		if (ResourceItemSorter.isMetal(name))
-		{
-			return ResourceSkillZone.MINING_SMITHING;
-		}
-		if (ResourceItemSorter.isWood(name))
-		{
-			return ResourceSkillZone.WOODCUTTING;
-		}
+		String name = item.normalizedName();
+		String subcategory = item.normalizedSubcategory();
+		if (isMiningResource(name)) return MINING_SMITHING;
+		if (isFishingResource(name)) return FISHING_COOKING;
+		if (isHunterResource(name, subcategory)) return HUNTER;
+		if (isSailingResource(name)) return SAILING;
+		if (subcategory.contains("ammo-component") || isExactFletchingString(name)) return FLETCHING;
+		if (subcategory.contains("construction") || isConstructionMaterial(name)) return CONSTRUCTION;
+		if (containsAny(subcategory, "gem", "jewellery", "glass-material", "crafting-material", "textile"))
+			return CRAFTING;
+		if (isMetal(name)) return MINING_SMITHING;
+		if (isWood(name)) return WOODCUTTING;
 		if (containsAny(name, "hide", "leather") || name.endsWith(" fur")
-			|| ResourceItemSorter.isGem(name)
-			|| ResourceItemSorter.isGlassMaterial(name, subcategory)
-			|| ResourceItemSorter.isTextile(name, subcategory))
+			|| isGem(name)
+			|| isGlassMaterial(name, subcategory)
+			|| isTextile(name, subcategory))
 		{
-			return ResourceSkillZone.CRAFTING;
+			return CRAFTING;
 		}
 		if (subcategory.contains("prayer") || containsWord(name, "bone")
 			|| containsWord(name, "bones")
@@ -110,14 +58,14 @@ final class ResourceSkillZoneClassifier
 			|| name.equals("ashes")
 			|| (!name.equals("volcanic ash") && (name.endsWith(" ash") || name.endsWith(" ashes"))))
 		{
-			return ResourceSkillZone.PRAYER;
+			return PRAYER;
 		}
 		if (subcategory.contains("raw-food") || subcategory.contains("cooking")
 			|| name.startsWith("raw ") || name.startsWith("leaping "))
 		{
-			return ResourceSkillZone.FISHING_COOKING;
+			return FISHING_COOKING;
 		}
-		return ResourceSkillZone.OTHER_RESOURCE;
+		return OTHER_RESOURCE;
 	}
 
 	private static boolean isExactFletchingString(String name)

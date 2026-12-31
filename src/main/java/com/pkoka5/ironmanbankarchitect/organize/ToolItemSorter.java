@@ -1,11 +1,9 @@
 package com.pkoka5.ironmanbankarchitect.organize;
 
 import static com.pkoka5.ironmanbankarchitect.util.NameMatching.containsAny;
-import static com.pkoka5.ironmanbankarchitect.util.NameMatching.normalized;
 import static com.pkoka5.ironmanbankarchitect.util.NameMatching.numericSuffix;
 import com.pkoka5.ironmanbankarchitect.catalog.ClassificationNames;
 import java.util.*;
-import java.util.List;
 
 final class ToolItemSorter
 {
@@ -15,20 +13,17 @@ final class ToolItemSorter
 
 	static List<BankPreviewItem> sort(List<BankPreviewItem> items)
 	{
-		List<BankPreviewItem> sorted = new ArrayList<>(items);
-		sorted.sort(Comparator
+		return PresetItemSorter.sortedCopy(items, Comparator
 			.comparingInt(ToolItemSorter::roleRank)
 			.thenComparing(ToolItemSorter::family)
 			.thenComparingInt(ToolItemSorter::slotRank)
-			.thenComparingInt(item -> -charge(item.getDisplayName()))
-			.thenComparing(item -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId));
-		return sorted;
+			.thenComparingInt(item -> -numericSuffix(item.normalizedName(), -1))
+			.thenComparing(PresetItemSorter.BY_NAME));
 	}
 
 	static int roleRank(BankPreviewItem item)
 	{
-		String subcategory = normalized(item.getSubcategory());
+		String subcategory = item.normalizedSubcategory();
 		if (subcategory.contains("outfit"))
 		{
 			return 0;
@@ -54,7 +49,7 @@ final class ToolItemSorter
 
 	private static String family(BankPreviewItem item)
 	{
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		int role = roleRank(item);
 		if (role == 0)
 		{
@@ -104,7 +99,7 @@ final class ToolItemSorter
 		{
 			return 0;
 		}
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		if (containsAny(name, ClassificationNames.group(45))) return 0;
 		if (containsAny(name, ClassificationNames.group(46))) return 1;
 		if (containsAny(name, ClassificationNames.group(47))) return 2;
@@ -113,11 +108,4 @@ final class ToolItemSorter
 		if (containsAny(name, "cape")) return 5;
 		return 6;
 	}
-
-	private static int charge(String value)
-	{
-		String name = normalized(value);
-		return numericSuffix(name, -1);
-	}
-
 }
