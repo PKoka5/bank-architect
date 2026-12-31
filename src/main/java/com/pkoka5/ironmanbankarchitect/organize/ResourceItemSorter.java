@@ -2,10 +2,8 @@ package com.pkoka5.ironmanbankarchitect.organize;
 
 import static com.pkoka5.ironmanbankarchitect.util.NameMatching.containsAny;
 import static com.pkoka5.ironmanbankarchitect.util.NameMatching.containsWord;
-import static com.pkoka5.ironmanbankarchitect.util.NameMatching.normalized;
 import com.pkoka5.ironmanbankarchitect.catalog.*;
 import java.util.*;
-import java.util.List;
 
 
 
@@ -42,23 +40,20 @@ final class ResourceItemSorter
 
 	static List<BankPreviewItem> sort(List<BankPreviewItem> items)
 	{
-		List<BankPreviewItem> sorted = new ArrayList<>(items);
-		sorted.sort(Comparator
+		return PresetItemSorter.sortedCopy(items, Comparator
 			.comparingInt((BankPreviewItem item) -> ResourceSkillZoneClassifier.classify(item).ordinal())
 			.thenComparingInt(ResourceItemSorter::roleRank)
 			.thenComparingInt(ResourceItemSorter::processRank)
 			.thenComparingInt(ResourceItemSorter::familyRank)
 			.thenComparingInt(ResourceItemSorter::stageRank)
-			.thenComparing(item -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId));
-		return sorted;
+			.thenComparing(PresetItemSorter.BY_NAME));
 	}
 
 	private static int processRank(BankPreviewItem item)
 	{
 		if (isSawmillCoupon(item)) return 2;
-		String name = normalized(item.getDisplayName());
-		String subcategory = normalized(item.getSubcategory());
+		String name = item.normalizedName();
+		String subcategory = item.normalizedSubcategory();
 		if (isSailingMetal(name)) return 2;
 		if (isMiningResource(name)) return 3;
 
@@ -99,10 +94,9 @@ final class ResourceItemSorter
 			return GEM;
 		}
 
-		String name = normalized(item.getDisplayName());
-		String subcategory = normalized(item.getSubcategory());
-		if (isMetal(name)) return METAL;
-		if (isMiningResource(name)) return METAL;
+		String name = item.normalizedName();
+		String subcategory = item.normalizedSubcategory();
+		if (isMetal(name) || isMiningResource(name)) return METAL;
 		if (isWood(name)) return WOOD;
 		if (containsAny(name, "hide", "leather") || name.endsWith(" fur")) return HIDE;
 		if (subcategory.contains("ammo-component")) return AMMO_COMPONENT;
@@ -132,7 +126,7 @@ final class ResourceItemSorter
 			return WORKFLOW_FAMILY_RANKS.get(metadata.get().getFamilyKey());
 		}
 
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		switch (roleRank(item))
 		{
 			case METAL:
@@ -140,9 +134,9 @@ final class ResourceItemSorter
 			case WOOD:
 				return woodRank(name);
 			case HIDE:
-				return hideRank(name);
+				return orderedMatch(name, 73);
 			case GEM:
-				return gemRank(name);
+				return orderedMatch(name, 74);
 			case PRAYER:
 				return prayerRank(name);
 			case RAW_FOOD:
@@ -164,7 +158,7 @@ final class ResourceItemSorter
 			return metadata.get().getVariantValue();
 		}
 
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		switch (roleRank(item))
 		{
 			case METAL:
@@ -207,7 +201,7 @@ final class ResourceItemSorter
 			.filter(metadata -> WORKFLOW_FAMILY_RANKS.containsKey(metadata.getFamilyKey()));
 	}
 
-	private static boolean isSawmillCoupon(BankPreviewItem item)
+	static boolean isSawmillCoupon(BankPreviewItem item)
 	{
 		return item.getItemId() == 32083 || item.getItemId() == 32085;
 	}
@@ -337,20 +331,7 @@ final class ResourceItemSorter
 	private static int woodRank(String name)
 	{
 		if (name.equals("logs") || name.equals("plank")) return 0;
-		String[] species = ClassificationNames.group(72);
-		return orderedMatch(name, species);
-	}
-
-	private static int hideRank(String name)
-	{
-		String[] types = ClassificationNames.group(73);
-		return orderedMatch(name, types);
-	}
-
-	private static int gemRank(String name)
-	{
-		String[] gems = ClassificationNames.group(74);
-		return orderedMatch(name, gems);
+		return orderedMatch(name, 72);
 	}
 
 	private static int foodRank(String name)
@@ -358,8 +339,7 @@ final class ResourceItemSorter
 		if (name.contains("leaping trout")) return 200;
 		if (name.contains("leaping salmon")) return 210;
 		if (name.contains("leaping sturgeon")) return 220;
-		String[] food = ClassificationNames.group(75);
-		return orderedMatch(name, food);
+		return orderedMatch(name, 75);
 	}
 
 	private static int textileRank(String name)
@@ -381,8 +361,9 @@ final class ResourceItemSorter
 		return 100;
 	}
 
-	private static int orderedMatch(String name, String[] values)
+	private static int orderedMatch(String name, int group)
 	{
+		String[] values = ClassificationNames.group(group);
 		for (int i = 0; i < values.length; i++)
 		{
 			if (name.contains(values[i])) return (i + 1) * 10;

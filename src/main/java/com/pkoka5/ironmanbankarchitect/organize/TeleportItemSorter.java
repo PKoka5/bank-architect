@@ -1,11 +1,9 @@
 package com.pkoka5.ironmanbankarchitect.organize;
 
 import static com.pkoka5.ironmanbankarchitect.util.NameMatching.containsAny;
-import static com.pkoka5.ironmanbankarchitect.util.NameMatching.normalized;
 import static com.pkoka5.ironmanbankarchitect.util.NameMatching.numericSuffix;
 import com.pkoka5.ironmanbankarchitect.catalog.*;
 import java.util.*;
-import java.util.List;
 
 
 final class TeleportItemSorter
@@ -20,8 +18,7 @@ final class TeleportItemSorter
 		.thenComparingInt(TeleportItemSorter::tabletColourRank)
 		.thenComparing(TeleportItemSorter::familyName)
 		.thenComparingInt(item -> -charge(item))
-		.thenComparing(item -> normalized(item.getDisplayName()))
-		.thenComparingInt(BankPreviewItem::getItemId);
+		.thenComparing(PresetItemSorter.BY_NAME);
 
 	private TeleportItemSorter()
 	{
@@ -29,9 +26,7 @@ final class TeleportItemSorter
 
 	static List<BankPreviewItem> sort(List<BankPreviewItem> items)
 	{
-		List<BankPreviewItem> sorted = new ArrayList<>(items);
-		sorted.sort(TELEPORT_ORDER);
-		return sorted;
+		return PresetItemSorter.sortedCopy(items, TELEPORT_ORDER);
 	}
 
 	static int compareTeleportItems(BankPreviewItem left, BankPreviewItem right)
@@ -53,8 +48,8 @@ final class TeleportItemSorter
 
 	private static int roleRank(BankPreviewItem item)
 	{
-		String name = normalized(item.getDisplayName());
-		String subcategory = normalized(item.getSubcategory());
+		String name = item.normalizedName();
+		String subcategory = item.normalizedSubcategory();
 		if (item.getItemCategory() == ItemCategory.RUNE)
 		{
 			if (name.contains("essence"))
@@ -94,7 +89,7 @@ final class TeleportItemSorter
 		{
 			return 100;
 		}
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		String[] order = ClassificationNames.group(81);
 		for (int i = 0; i < order.length; i++)
 		{
@@ -110,7 +105,7 @@ final class TeleportItemSorter
 	private static int pouchRank(BankPreviewItem item)
 	{
 		if (roleRank(item) != 21) return 100;
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		String[] order = ClassificationNames.group(82);
 		for (int i = 0; i < order.length; i++)
 		{
@@ -128,7 +123,7 @@ final class TeleportItemSorter
 	{
 		Optional<ItemSortMetadata> metadata = teleportJewelleryMetadata(item);
 		if (metadata.isPresent()) return true;
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		return containsAny(name, ClassificationNames.group(84));
 	}
 
@@ -136,7 +131,7 @@ final class TeleportItemSorter
 	{
 		Optional<ItemSortMetadata> metadata = teleportJewelleryMetadata(item);
 		if (metadata.isPresent()) return metadata.get().getFamilyKey();
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		return name.replaceFirst("\\s*\\([0-9]+\\)$", "");
 	}
 
@@ -144,7 +139,7 @@ final class TeleportItemSorter
 	{
 		Optional<ItemSortMetadata> metadata = teleportJewelleryMetadata(item);
 		if (metadata.isPresent()) return metadata.get().getVariantValue();
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		return numericSuffix(name, -1);
 	}
 
@@ -162,16 +157,16 @@ final class TeleportItemSorter
 
 	private static boolean isTablet(BankPreviewItem item)
 	{
-		String subcategory = normalized(item.getSubcategory());
-		String name = normalized(item.getDisplayName());
+		String subcategory = item.normalizedSubcategory();
+		String name = item.normalizedName();
 		return subcategory.contains("teleport-tablet") || name.contains("tablet")
 			|| name.contains("teletab");
 	}
 
 	private static boolean isScroll(BankPreviewItem item)
 	{
-		String subcategory = normalized(item.getSubcategory());
-		String name = normalized(item.getDisplayName());
+		String subcategory = item.normalizedSubcategory();
+		String name = item.normalizedName();
 		return subcategory.contains("teleport-scroll") || name.contains("teleport scroll");
 	}
 

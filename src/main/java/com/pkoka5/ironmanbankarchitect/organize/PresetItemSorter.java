@@ -4,13 +4,12 @@ import static com.pkoka5.ironmanbankarchitect.util.NameMatching.normalized;
 import com.pkoka5.ironmanbankarchitect.catalog.ItemCategory;
 import com.pkoka5.ironmanbankarchitect.organize.layout.ItemSetCatalog;
 import java.util.*;
-import java.util.List;
 
 public final class PresetItemSorter
 {
-	private static final int[] IRONMAN_ACTIVITY_REWARD_IDS = {
-		6183, 6529, 6306, 12012, 25527, 21555
-	};
+	private static final Set<Integer> ACTIVITY_REWARDS = Set.of(6183, 6529, 6306, 12012, 25527, 21555);
+	private static final List<String> CLUE_TIERS = List.of("(beginner)", "(easy)", "(medium)", "(hard)", "(elite)", "(master)");
+
 	private PresetItemSorter()
 	{
 	}
@@ -51,29 +50,27 @@ public final class PresetItemSorter
 				return sortReview(items);
 			case GENERIC:
 			default:
-				return sortGeneric(items);
+				return sortedCopy(items, BY_NAME);
 		}
 	}
 
-	private static List<BankPreviewItem> sortGeneric(List<BankPreviewItem> items)
+	static final Comparator<BankPreviewItem> BY_NAME = Comparator.comparing(BankPreviewItem::normalizedName)
+		.thenComparingInt(BankPreviewItem::getItemId);
+
+	static List<BankPreviewItem> sortedCopy(List<BankPreviewItem> items, Comparator<BankPreviewItem> order)
 	{
-		List<BankPreviewItem> sorted = new ArrayList<>(items);
-		sorted.sort(Comparator
-			.comparing((BankPreviewItem item) -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId));
-		return sorted;
+		List<BankPreviewItem> copy = new ArrayList<>(items);
+		copy.sort(order);
+		return copy;
 	}
 
 	private static List<BankPreviewItem> sortClues(List<BankPreviewItem> items)
 	{
-		List<BankPreviewItem> sorted = new ArrayList<>(items);
-		sorted.sort(Comparator
+		return sortedCopy(items, Comparator
 			.comparingInt(PresetItemSorter::clueRank)
 			.thenComparingInt(item -> ItemSetCatalog.cosmeticFamilyRankOf(item.getItemId()))
 			.thenComparing(PresetItemSorter::clueFamily)
-			.thenComparing(item -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId));
-		return sorted;
+			.thenComparing(BY_NAME));
 	}
 
 	/**
@@ -88,53 +85,36 @@ public final class PresetItemSorter
 	{
 		return ItemSetCatalog.cosmeticFamilyOf(item.getItemId())
 			.map(value -> normalized(value))
-			.orElseGet(() -> normalized(item.getDisplayName()));
+			.orElseGet(() -> item.normalizedName());
 	}
 
 	private static List<BankPreviewItem> sortBossLoot(List<BankPreviewItem> items)
 	{
-		List<BankPreviewItem> sorted = new ArrayList<>(items);
-		sorted.sort(Comparator
+		return sortedCopy(items, Comparator
 			.comparingInt(PresetItemSorter::bossLootRank)
 			.thenComparingInt(item -> isDropAmmunition(item) ? GearItemSorter.ammoTierRank(item) : 0)
 			.thenComparing(PresetItemSorter::bossLootFamily)
-			.thenComparing(item -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId));
-		return sorted;
+			.thenComparing(BY_NAME));
 	}
 
 	private static List<BankPreviewItem> sortReview(List<BankPreviewItem> items)
 	{
-		List<BankPreviewItem> sorted = new ArrayList<>(items);
-		sorted.sort(Comparator
+		return sortedCopy(items, Comparator
 			.comparingInt(ReviewItemSorter::rank)
-			.thenComparing(item -> normalized(item.getDisplayName()))
-			.thenComparingInt(BankPreviewItem::getItemId));
-		return sorted;
+			.thenComparing(BY_NAME));
+	}
+
+	static int clueTier(BankPreviewItem item, int fallback)
+	{
+		String name = item.normalizedName();
+		for (int i = 0; i < CLUE_TIERS.size(); i++)
+			if (name.contains(CLUE_TIERS.get(i))) return i;
+		return fallback;
 	}
 
 	private static int clueRank(BankPreviewItem item)
 	{
-		String name = normalized(item.getDisplayName());
-		String[] order = {"beginner", "easy", "medium", "hard", "elite", "master"};
-		for (int i = 0; i < order.length; i++)
-		{
-			if (name.contains("(" + order[i] + ")"))
-			{
-				return i;
-			}
-		}
-		if (isIronmanActivityReward(item.getItemId())) return 10;
-		return 20;
-	}
-
-	private static boolean isIronmanActivityReward(int itemId)
-	{
-		for (int candidate : IRONMAN_ACTIVITY_REWARD_IDS)
-		{
-			if (candidate == itemId) return true;
-		}
-		return false;
+		return clueTier(item, ACTIVITY_REWARDS.contains(item.getItemId()) ? 10 : 20);
 	}
 
 	private static int bossLootRank(BankPreviewItem item)
@@ -143,7 +123,7 @@ public final class PresetItemSorter
 		if (isDropAmmunition(item)) return 60 + GearItemSorter.ammoFamilyRank(item);
 		if (item.getItemCategory() == ItemCategory.UNIQUE)
 		{
-			String subcategory = normalized(item.getSubcategory());
+			String subcategory = item.normalizedSubcategory();
 			if (subcategory.contains("weapon-upgrade")) return 0;
 			if (subcategory.contains("equipment-upgrade")) return 10;
 			if (subcategory.contains("charge")) return 20;
@@ -164,12 +144,12 @@ public final class PresetItemSorter
 
 	private static boolean isDropAmmunition(BankPreviewItem item)
 	{
-		return isDropAmmunition(item.getItemCategory(), normalized(item.getSubcategory()), item.getDisplayName());
+		return isDropAmmunition(item.getItemCategory(), item.normalizedSubcategory(), item.getDisplayName());
 	}
 
 	private static String bossLootFamily(BankPreviewItem item)
 	{
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		if (name.contains("crystal weapon seed")) return "crystal-weapon-seed";
 		if (name.endsWith(" page")) return "charge-page";
 		return name;

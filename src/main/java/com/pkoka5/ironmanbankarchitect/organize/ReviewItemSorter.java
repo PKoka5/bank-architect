@@ -1,6 +1,5 @@
 package com.pkoka5.ironmanbankarchitect.organize;
 
-import static com.pkoka5.ironmanbankarchitect.util.NameMatching.normalized;
 import static com.pkoka5.ironmanbankarchitect.util.NameMatching.containsWord;
 import com.pkoka5.ironmanbankarchitect.catalog.ItemCategory;
 
@@ -23,7 +22,7 @@ final class ReviewItemSorter
 			return 30;
 		}
 
-		String name = normalized(item.getDisplayName());
+		String name = item.normalizedName();
 		return rankByName(name,
 			group(0, "seed vault", "costume room", "poh", "stash", "armour case", "magic wardrobe",
 				"treasure chest", "toy box", "cape rack"),
